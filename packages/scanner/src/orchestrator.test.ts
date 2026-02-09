@@ -319,4 +319,113 @@ describe("orchestrator edge cases", () => {
 
     expect(engine.scan).toHaveBeenCalledTimes(3);
   });
+
+  it("should handle mixed success and failure across many engines", async () => {
+    const good1 = createMockEngine("good1", [makeFinding({ engine: "good1", ruleId: "R1" })]);
+    const bad1 = createFailingEngine("bad1");
+    const good2 = createMockEngine("good2", [makeFinding({ engine: "good2", ruleId: "R2" })]);
+    const bad2 = createFailingEngine("bad2");
+    const good3 = createMockEngine("good3", []);
+
+    const results = await Promise.allSettled([
+      good1.scan("/tmp/test"),
+      bad1.scan("/tmp/test"),
+      good2.scan("/tmp/test"),
+      bad2.scan("/tmp/test"),
+      good3.scan("/tmp/test"),
+    ]);
+
+    const findings: Finding[] = [];
+    for (const r of results) {
+      if (r.status === "fulfilled") findings.push(...r.value);
+    }
+
+    expect(findings).toHaveLength(2);
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(3);
+    expect(results.filter((r) => r.status === "rejected")).toHaveLength(2);
+  });
+
+  it("should deduplicate when same finding comes from three engines", () => {
+    const f1 = makeFinding({ engine: "semgrep", severity: "low", filePath: "x.ts", lineNumber: 1, title: "XSS" });
+    const f2 = makeFinding({ engine: "trivy", severity: "medium", filePath: "x.ts", lineNumber: 1, title: "xss" });
+    const f3 = makeFinding({ engine: "osv", severity: "high", filePath: "x.ts", lineNumber: 1, title: "XSS!" });
+
+    const deduped = deduplicateFindings([f1, f2, f3]);
+
+    expect(deduped).toHaveLength(1);
+    expect(deduped[0]!.severity).toBe("high");
+  });
+
+  it("should handle finding with lineNumber 0 for deduplication", () => {
+    const f1 = makeFinding({ filePath: "package.json", lineNumber: 0, title: "CVE-2023-1234", severity: "high" });
+    const f2 = makeFinding({ filePath: "package.json", lineNumber: 0, title: "CVE-2023-1234", severity: "critical" });
+
+    const deduped = deduplicateFindings([f1, f2]);
+
+    expect(deduped).toHaveLength(1);
+    expect(deduped[0]!.severity).toBe("critical");
+  });
+
+  it("should handle very large number of findings for summary", () => {
+    const findings: Finding[] = [];
+    for (let i = 0; i < 100; i++) {
+      const sevs = ["critical", "high", "medium", "low"] as const;
+      findings.push(makeFinding({
+        severity: sevs[i % 4]!,
+        ruleId: `R-${i}`,
+        filePath: `src/file${i}.ts`,
+        lineNumber: i,
+      }));
+    }
+
+    const summary = buildSummary(findings);
+
+    expect(summary.total).toBe(100);
+    expect(summary.critical).toBe(25);
+    expect(summary.high).toBe(25);
+    expect(summary.medium).toBe(25);
+    expect(summary.low).toBe(25);
+  });
+
+  it("should handle concurrent engine execution with varying delays", async () => {
+    const fast = createMockEngine("fast", [makeFinding({ engine: "fast" })], 10);
+    const medium = createMockEngine("medium", [makeFinding({ engine: "medium", ruleId: "R2" })], 30);
+    const slow = createMockEngine("slow", [makeFinding({ engine: "slow", ruleId: "R3" })], 50);
+
+    const results = await Promise.allSettled([
+      fast.scan("/tmp/test"),
+      medium.scan("/tmp/test"),
+      slow.scan("/tmp/test"),
+    ]);
+
+    expect(results.every((r) => r.status === "fulfilled")).toBe(true);
+
+    const findings: Finding[] = [];
+    for (const r of results) {
+      if (r.status === "fulfilled") findings.push(...r.value);
+    }
+    expect(findings).toHaveLength(3);
+  });
+
+  it("should keep lower severity when dedup finds same severity", () => {
+    const f1 = makeFinding({
+      engine: "a",
+      severity: "medium",
+      filePath: "x.ts",
+      lineNumber: 5,
+      title: "Issue",
+    });
+    const f2 = makeFinding({
+      engine: "b",
+      severity: "medium",
+      filePath: "x.ts",
+      lineNumber: 5,
+      title: "issue",
+    });
+
+    const deduped = deduplicateFindings([f1, f2]);
+
+    expect(deduped).toHaveLength(1);
+    expect(deduped[0]!.engine).toBe("a");
+  });
 });

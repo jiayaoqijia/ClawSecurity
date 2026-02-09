@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { Hono } from "hono";
 
 // Mock user-service
@@ -527,6 +527,347 @@ describe("auth routes", () => {
       });
 
       expect(res.status).toBe(404);
+    });
+  });
+
+  describe("POST /api/v1/auth/register edge cases", () => {
+    it("handles malformed JSON body gracefully", async () => {
+      const res = await app.request("/api/v1/auth/register", {
+        method: "POST",
+        body: "not-json{{{",
+        headers: { "Content-Type": "application/json" },
+      });
+
+      expect(res.status).toBe(400);
+    });
+
+    it("rejects email with spaces", async () => {
+      const res = await app.request("/api/v1/auth/register", {
+        method: "POST",
+        body: JSON.stringify({
+          email: "bad email@test.com",
+          password: "password123",
+        }),
+        headers: { "Content-Type": "application/json" },
+      });
+
+      expect(res.status).toBe(400);
+      const body = await res.json();
+      expect(body.error).toBe("A valid email is required");
+    });
+
+    it("rejects numeric email", async () => {
+      const res = await app.request("/api/v1/auth/register", {
+        method: "POST",
+        body: JSON.stringify({ email: 12345, password: "password123" }),
+        headers: { "Content-Type": "application/json" },
+      });
+
+      expect(res.status).toBe(400);
+    });
+
+    it("rejects password that is exactly 7 characters", async () => {
+      const res = await app.request("/api/v1/auth/register", {
+        method: "POST",
+        body: JSON.stringify({
+          email: "test@example.com",
+          password: "1234567",
+        }),
+        headers: { "Content-Type": "application/json" },
+      });
+
+      expect(res.status).toBe(400);
+      const body = await res.json();
+      expect(body.error).toBe("Password must be at least 8 characters");
+    });
+
+    it("accepts password that is exactly 8 characters", async () => {
+      vi.mocked(findByEmail).mockResolvedValue(null);
+      vi.mocked(createUser).mockResolvedValue(mockUserPublic);
+
+      const res = await app.request("/api/v1/auth/register", {
+        method: "POST",
+        body: JSON.stringify({
+          email: "test@example.com",
+          password: "12345678",
+        }),
+        headers: { "Content-Type": "application/json" },
+      });
+
+      expect(res.status).toBe(201);
+    });
+  });
+
+  describe("POST /api/v1/auth/login edge cases", () => {
+    it("handles malformed JSON body gracefully", async () => {
+      const res = await app.request("/api/v1/auth/login", {
+        method: "POST",
+        body: "}{invalid",
+        headers: { "Content-Type": "application/json" },
+      });
+
+      expect(res.status).toBe(400);
+    });
+
+    it("rejects numeric email value", async () => {
+      const res = await app.request("/api/v1/auth/login", {
+        method: "POST",
+        body: JSON.stringify({ email: 999, password: "password123" }),
+        headers: { "Content-Type": "application/json" },
+      });
+
+      expect(res.status).toBe(400);
+      const body = await res.json();
+      expect(body.error).toBe("email is required");
+    });
+
+    it("rejects numeric password value", async () => {
+      const res = await app.request("/api/v1/auth/login", {
+        method: "POST",
+        body: JSON.stringify({ email: "test@example.com", password: 12345678 }),
+        headers: { "Content-Type": "application/json" },
+      });
+
+      expect(res.status).toBe(400);
+      const body = await res.json();
+      expect(body.error).toBe("password is required");
+    });
+
+    it("rejects empty string email", async () => {
+      const res = await app.request("/api/v1/auth/login", {
+        method: "POST",
+        body: JSON.stringify({ email: "", password: "password123" }),
+        headers: { "Content-Type": "application/json" },
+      });
+
+      expect(res.status).toBe(400);
+    });
+
+    it("rejects empty string password", async () => {
+      const res = await app.request("/api/v1/auth/login", {
+        method: "POST",
+        body: JSON.stringify({ email: "test@example.com", password: "" }),
+        headers: { "Content-Type": "application/json" },
+      });
+
+      expect(res.status).toBe(400);
+    });
+  });
+
+  describe("GET /api/v1/auth/me edge cases", () => {
+    it("returns 401 for expired JWT", async () => {
+      const { SignJWT } = await import("jose");
+      const secret = new TextEncoder().encode("clawsec-dev-secret-change-me");
+      const token = await new SignJWT({ sub: "user-001" })
+        .setProtectedHeader({ alg: "HS256" })
+        .setIssuedAt(Math.floor(Date.now() / 1000) - 86400 * 2)
+        .setExpirationTime(Math.floor(Date.now() / 1000) - 86400)
+        .sign(secret);
+
+      const res = await app.request("/api/v1/auth/me", {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+
+      expect(res.status).toBe(401);
+    });
+
+    it("returns 401 for malformed Bearer token", async () => {
+      const res = await app.request("/api/v1/auth/me", {
+        headers: { Authorization: "Bearer not-a-valid-jwt" },
+      });
+
+      expect(res.status).toBe(401);
+    });
+
+    it("returns 401 for unknown auth scheme", async () => {
+      const res = await app.request("/api/v1/auth/me", {
+        headers: { Authorization: "Basic dXNlcjpwYXNz" },
+      });
+
+      expect(res.status).toBe(401);
+    });
+  });
+
+  describe("API key edge cases", () => {
+    it("rejects non-string name for API key creation", async () => {
+      vi.mocked(findById).mockResolvedValue(mockUserRow as any);
+
+      const { SignJWT } = await import("jose");
+      const secret = new TextEncoder().encode("clawsec-dev-secret-change-me");
+      const token = await new SignJWT({ sub: "user-001" })
+        .setProtectedHeader({ alg: "HS256" })
+        .setIssuedAt()
+        .setExpirationTime("24h")
+        .sign(secret);
+
+      const res = await app.request("/api/v1/auth/api-keys", {
+        method: "POST",
+        body: JSON.stringify({ name: 42 }),
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+      });
+
+      expect(res.status).toBe(400);
+      const body = await res.json();
+      expect(body.error).toBe("name is required and must be a string");
+    });
+
+    it("passes correct userId and name to createApiKey", async () => {
+      vi.mocked(findById).mockResolvedValue(mockUserRow as any);
+      vi.mocked(createApiKey).mockResolvedValue({
+        key: "key-value",
+        record: { id: "k1", userId: "user-001", name: "my-key", expiresAt: null, createdAt: "2026-01-15" },
+      });
+
+      const { SignJWT } = await import("jose");
+      const secret = new TextEncoder().encode("clawsec-dev-secret-change-me");
+      const token = await new SignJWT({ sub: "user-001" })
+        .setProtectedHeader({ alg: "HS256" })
+        .setIssuedAt()
+        .setExpirationTime("24h")
+        .sign(secret);
+
+      await app.request("/api/v1/auth/api-keys", {
+        method: "POST",
+        body: JSON.stringify({ name: "my-key" }),
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+      });
+
+      expect(vi.mocked(createApiKey)).toHaveBeenCalledWith("user-001", "my-key", undefined);
+    });
+
+    it("passes expiresAt as Date to createApiKey", async () => {
+      vi.mocked(findById).mockResolvedValue(mockUserRow as any);
+      vi.mocked(createApiKey).mockResolvedValue({
+        key: "key-value",
+        record: { id: "k2", userId: "user-001", name: "exp-key", expiresAt: "2027-06-01", createdAt: "2026-01-15" },
+      });
+
+      const { SignJWT } = await import("jose");
+      const secret = new TextEncoder().encode("clawsec-dev-secret-change-me");
+      const token = await new SignJWT({ sub: "user-001" })
+        .setProtectedHeader({ alg: "HS256" })
+        .setIssuedAt()
+        .setExpirationTime("24h")
+        .sign(secret);
+
+      await app.request("/api/v1/auth/api-keys", {
+        method: "POST",
+        body: JSON.stringify({ name: "exp-key", expiresAt: "2027-06-01T00:00:00.000Z" }),
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+      });
+
+      expect(vi.mocked(createApiKey)).toHaveBeenCalledWith(
+        "user-001",
+        "exp-key",
+        expect.any(Date),
+      );
+    });
+
+    it("passes correct keyId and userId to deleteApiKey", async () => {
+      vi.mocked(findById).mockResolvedValue(mockUserRow as any);
+      vi.mocked(deleteApiKey).mockResolvedValue(true);
+
+      const { SignJWT } = await import("jose");
+      const secret = new TextEncoder().encode("clawsec-dev-secret-change-me");
+      const token = await new SignJWT({ sub: "user-001" })
+        .setProtectedHeader({ alg: "HS256" })
+        .setIssuedAt()
+        .setExpirationTime("24h")
+        .sign(secret);
+
+      await app.request("/api/v1/auth/api-keys/key-xyz", {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${token}` },
+      });
+
+      expect(vi.mocked(deleteApiKey)).toHaveBeenCalledWith("key-xyz", "user-001");
+    });
+
+    it("passes correct userId to listApiKeys", async () => {
+      vi.mocked(findById).mockResolvedValue(mockUserRow as any);
+      vi.mocked(listApiKeys).mockResolvedValue([]);
+
+      const { SignJWT } = await import("jose");
+      const secret = new TextEncoder().encode("clawsec-dev-secret-change-me");
+      const token = await new SignJWT({ sub: "user-001" })
+        .setProtectedHeader({ alg: "HS256" })
+        .setIssuedAt()
+        .setExpirationTime("24h")
+        .sign(secret);
+
+      await app.request("/api/v1/auth/api-keys", {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+
+      expect(vi.mocked(listApiKeys)).toHaveBeenCalledWith("user-001");
+    });
+  });
+
+  describe("GitHub OAuth routes", () => {
+    const origClientId = process.env["GITHUB_CLIENT_ID"];
+    const origClientSecret = process.env["GITHUB_CLIENT_SECRET"];
+
+    beforeEach(() => {
+      process.env["GITHUB_CLIENT_ID"] = "test-client-id";
+      process.env["GITHUB_CLIENT_SECRET"] = "test-client-secret";
+    });
+
+    afterEach(() => {
+      if (origClientId !== undefined) {
+        process.env["GITHUB_CLIENT_ID"] = origClientId;
+      } else {
+        delete process.env["GITHUB_CLIENT_ID"];
+      }
+      if (origClientSecret !== undefined) {
+        process.env["GITHUB_CLIENT_SECRET"] = origClientSecret;
+      } else {
+        delete process.env["GITHUB_CLIENT_SECRET"];
+      }
+    });
+
+    it("GET /github returns a redirect response", async () => {
+      const res = await app.request("/api/v1/auth/github");
+      expect(res.status).toBe(302);
+    });
+
+    it("GET /github/authorize returns JSON with url and state", async () => {
+      const res = await app.request("/api/v1/auth/github/authorize");
+      expect(res.status).toBe(200);
+      const body = await res.json();
+      expect(body.url).toBeDefined();
+      expect(body.state).toBeDefined();
+      expect(typeof body.url).toBe("string");
+      expect(typeof body.state).toBe("string");
+    });
+
+    it("GET /github/callback rejects missing code", async () => {
+      const res = await app.request("/api/v1/auth/github/callback?state=abc");
+      expect(res.status).toBe(400);
+      const body = await res.json();
+      expect(body.error).toBe("Missing code parameter");
+    });
+
+    it("GET /github/callback rejects missing state", async () => {
+      const res = await app.request("/api/v1/auth/github/callback?code=abc");
+      expect(res.status).toBe(400);
+      const body = await res.json();
+      expect(body.error).toBe("Invalid or expired state parameter");
+    });
+
+    it("GET /github/callback rejects invalid state", async () => {
+      const res = await app.request("/api/v1/auth/github/callback?code=abc&state=invalid-state-xyz");
+      expect(res.status).toBe(400);
+      const body = await res.json();
+      expect(body.error).toBe("Invalid or expired state parameter");
     });
   });
 });

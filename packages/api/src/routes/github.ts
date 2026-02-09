@@ -9,7 +9,10 @@ import {
   handlePushEvent,
   handlePullRequestEvent,
 } from "../services/github-service.js";
-import type { PushEventPayload, PullRequestEventPayload } from "../services/github-service.js";
+import type {
+  PushEventPayload,
+  PullRequestEventPayload,
+} from "../services/github-service.js";
 
 const registerRepoSchema = z.object({
   repoUrl: z.string({ error: "repoUrl is required" }).min(1, "repoUrl is required"),
@@ -71,7 +74,8 @@ github.post("/webhook", async (c) => {
   if (event === "pull_request") {
     const prPayload = payload as unknown as PullRequestEventPayload;
     if (prPayload.action === "opened" || prPayload.action === "synchronize") {
-      const result = await handlePullRequestEvent(prPayload);
+      const accessToken = process.env.GITHUB_ACCESS_TOKEN;
+      const result = await handlePullRequestEvent(prPayload, accessToken);
       return c.json({ received: true, event, ...result });
     }
     return c.json({ received: true, event, action: prPayload.action, skipped: true });

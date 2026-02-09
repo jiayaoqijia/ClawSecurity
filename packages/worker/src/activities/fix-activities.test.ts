@@ -192,4 +192,152 @@ describe("calculatePrice", () => {
     expect(result).toEqual(mockQuote);
     expect(quoteFromDiff).toHaveBeenCalledWith("some diff");
   });
+
+  it("handles empty diff", async () => {
+    const mockQuote = { locCount: 0, priceCents: 0, currency: "usd" as const };
+    vi.mocked(quoteFromDiff).mockReturnValue(mockQuote);
+
+    const result = await calculatePrice("");
+
+    expect(result.locCount).toBe(0);
+    expect(result.priceCents).toBe(0);
+  });
+});
+
+describe("readSourceFile edge cases", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("publishes logs when jobId is provided", async () => {
+    const { publishLog } = await import("../log-publisher.js");
+    mockDownload.mockResolvedValue("source content");
+
+    await readSourceFile("f-010", "s-010", {
+      engine: "semgrep",
+      ruleId: "r1",
+      severity: "high",
+      filePath: "src/app.ts",
+      lineNumber: 1,
+      title: "Test",
+      description: "Test",
+      fixAvailable: false,
+      estimatedLoc: 0,
+    }, "job-100");
+
+    expect(publishLog).toHaveBeenCalledWith(
+      "job-100",
+      "readSourceFile",
+      "info",
+      expect.stringContaining("Reading source"),
+    );
+    expect(publishLog).toHaveBeenCalledWith(
+      "job-100",
+      "readSourceFile",
+      "info",
+      expect.stringContaining("Source loaded"),
+    );
+  });
+});
+
+describe("generatePatch edge cases", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("publishes logs when jobId is provided", async () => {
+    const { publishLog } = await import("../log-publisher.js");
+    vi.mocked(genPatch).mockResolvedValue({
+      patch: "diff content",
+      confidence: "high",
+      description: "Fixed",
+    });
+
+    const finding: Finding = {
+      id: "f1", scanId: "s1", engine: "semgrep",
+      ruleId: "xss", severity: "high",
+      filePath: "src/app.ts", lineNumber: 1,
+      title: "XSS", description: "XSS found",
+      fixAvailable: true, estimatedLoc: 1,
+    };
+
+    await generatePatch(finding, "code", "src/app.ts", "job-200");
+
+    expect(publishLog).toHaveBeenCalledWith(
+      "job-200",
+      "generatePatch",
+      "info",
+      expect.stringContaining("Generating patch"),
+    );
+    expect(publishLog).toHaveBeenCalledWith(
+      "job-200",
+      "generatePatch",
+      "info",
+      expect.stringContaining("Patch generated"),
+    );
+  });
+
+  it("propagates fixer errors", async () => {
+    vi.mocked(genPatch).mockRejectedValue(new Error("Fixer crashed"));
+
+    const finding: Finding = {
+      id: "f1", scanId: "s1", engine: "semgrep",
+      ruleId: "r1", severity: "high",
+      filePath: "src/app.ts", lineNumber: 1,
+      title: "Test", description: "Test",
+      fixAvailable: false, estimatedLoc: 0,
+    };
+
+    await expect(generatePatch(finding, "code", "src/app.ts")).rejects.toThrow("Fixer crashed");
+  });
+});
+
+describe("verifyPatch edge cases", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("publishes warn log when verification fails", async () => {
+    const { publishLog } = await import("../log-publisher.js");
+    vi.mocked(verPatch).mockResolvedValue({ passed: false, details: "Failed" });
+
+    const finding: Finding = {
+      id: "f1", scanId: "s1", engine: "semgrep",
+      ruleId: "r1", severity: "high",
+      filePath: "src/app.ts", lineNumber: 1,
+      title: "Test", description: "Test",
+      fixAvailable: false, estimatedLoc: 0,
+    };
+
+    await verifyPatch("patch", "src/app.ts", finding, "job-300");
+
+    expect(publishLog).toHaveBeenCalledWith(
+      "job-300",
+      "verifyPatch",
+      "warn",
+      expect.stringContaining("failed"),
+    );
+  });
+
+  it("publishes info log when verification passes", async () => {
+    const { publishLog } = await import("../log-publisher.js");
+    vi.mocked(verPatch).mockResolvedValue({ passed: true, details: "OK" });
+
+    const finding: Finding = {
+      id: "f1", scanId: "s1", engine: "semgrep",
+      ruleId: "r1", severity: "high",
+      filePath: "src/app.ts", lineNumber: 1,
+      title: "Test", description: "Test",
+      fixAvailable: false, estimatedLoc: 0,
+    };
+
+    await verifyPatch("patch", "src/app.ts", finding, "job-301");
+
+    expect(publishLog).toHaveBeenCalledWith(
+      "job-301",
+      "verifyPatch",
+      "info",
+      expect.stringContaining("passed"),
+    );
+  });
 });

@@ -17,17 +17,19 @@ vi.mock("node:crypto", () => ({
 const mockInsert = vi.fn();
 const mockSelect = vi.fn();
 const mockDelete = vi.fn();
+const mockUpdate = vi.fn();
 
 vi.mock("../db/index.js", () => ({
   db: {
     insert: (...args: unknown[]) => mockInsert(...args),
     select: (...args: unknown[]) => mockSelect(...args),
     delete: (...args: unknown[]) => mockDelete(...args),
+    update: (...args: unknown[]) => mockUpdate(...args),
   },
 }));
 
 vi.mock("../db/schema.js", () => ({
-  users: { id: "id", email: "email" },
+  users: { id: "id", email: "email", githubId: "github_id" },
   apiKeys: { id: "id", userId: "user_id" },
 }));
 
@@ -295,6 +297,288 @@ describe("user-service", () => {
       expect(result).not.toHaveProperty("apiKey");
       expect(result.id).toBe("u1");
       expect(result.email).toBe("a@b.com");
+    });
+  });
+
+  describe("findByGitHubId", () => {
+    it("returns user when github id matches", async () => {
+      const mockUser = {
+        id: "user-gh-001",
+        email: "gh@example.com",
+        passwordHash: "hashed:random",
+        name: "GitHub User",
+        role: "user",
+        githubId: "gh-12345",
+        avatarUrl: "https://example.com/avatar.png",
+        apiKey: null,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      };
+      mockSelect.mockReturnValue(chainWhere([mockUser]));
+
+      const { findByGitHubId } = await import("./user-service.js");
+      const result = await findByGitHubId("gh-12345");
+      expect(result).toEqual(mockUser);
+    });
+
+    it("returns null when github id not found", async () => {
+      mockSelect.mockReturnValue(chainWhere([]));
+
+      const { findByGitHubId } = await import("./user-service.js");
+      const result = await findByGitHubId("nonexistent-gh-id");
+      expect(result).toBeNull();
+    });
+  });
+
+  describe("createGitHubUser", () => {
+    it("creates a user with github details", async () => {
+      const mockUser = {
+        id: "user-gh-002",
+        email: "ghuser@example.com",
+        passwordHash: "hashed:" + "a".repeat(64),
+        name: "GH User",
+        role: "user",
+        githubId: "gh-99999",
+        avatarUrl: "https://example.com/avatar.png",
+        apiKey: null,
+        createdAt: new Date("2026-02-01"),
+        updatedAt: new Date("2026-02-01"),
+      };
+      mockInsert.mockReturnValue(chainReturning([mockUser]));
+
+      const { createGitHubUser } = await import("./user-service.js");
+      const result = await createGitHubUser({
+        email: "GHUser@Example.com",
+        name: "GH User",
+        githubId: "gh-99999",
+        avatarUrl: "https://example.com/avatar.png",
+      });
+
+      expect(result.id).toBe("user-gh-002");
+      expect(result.email).toBe("ghuser@example.com");
+      expect(result.name).toBe("GH User");
+      expect(result.role).toBe("user");
+      expect(result).not.toHaveProperty("passwordHash");
+      expect(result).not.toHaveProperty("githubId");
+    });
+
+    it("handles null name and avatarUrl", async () => {
+      const mockUser = {
+        id: "user-gh-003",
+        email: "noname@example.com",
+        passwordHash: "hashed:" + "a".repeat(64),
+        name: null,
+        role: "user",
+        githubId: "gh-11111",
+        avatarUrl: null,
+        apiKey: null,
+        createdAt: new Date("2026-02-01"),
+        updatedAt: new Date("2026-02-01"),
+      };
+      mockInsert.mockReturnValue(chainReturning([mockUser]));
+
+      const { createGitHubUser } = await import("./user-service.js");
+      const result = await createGitHubUser({
+        email: "noname@example.com",
+        name: null,
+        githubId: "gh-11111",
+        avatarUrl: null,
+      });
+
+      expect(result.id).toBe("user-gh-003");
+      expect(result.name).toBeNull();
+    });
+
+    it("throws when insert fails", async () => {
+      mockInsert.mockReturnValue(chainReturning([]));
+
+      const { createGitHubUser } = await import("./user-service.js");
+      await expect(
+        createGitHubUser({
+          email: "fail@example.com",
+          name: null,
+          githubId: "gh-fail",
+          avatarUrl: null,
+        }),
+      ).rejects.toThrow("Failed to create GitHub user");
+    });
+  });
+
+  describe("linkGitHubAccount", () => {
+    it("updates user with github id and avatar", async () => {
+      const mockSet = vi.fn().mockReturnValue({
+        where: vi.fn().mockResolvedValue(undefined),
+      });
+      mockUpdate.mockReturnValue({ set: mockSet });
+
+      const { linkGitHubAccount } = await import("./user-service.js");
+      await linkGitHubAccount(
+        "user-001",
+        "gh-linked-123",
+        "https://example.com/linked-avatar.png",
+      );
+
+      expect(mockUpdate).toHaveBeenCalled();
+      expect(mockSet).toHaveBeenCalledWith({
+        githubId: "gh-linked-123",
+        avatarUrl: "https://example.com/linked-avatar.png",
+      });
+    });
+
+    it("links with null avatar url", async () => {
+      const mockSet = vi.fn().mockReturnValue({
+        where: vi.fn().mockResolvedValue(undefined),
+      });
+      mockUpdate.mockReturnValue({ set: mockSet });
+
+      const { linkGitHubAccount } = await import("./user-service.js");
+      await linkGitHubAccount("user-002", "gh-linked-456", null);
+
+      expect(mockSet).toHaveBeenCalledWith({
+        githubId: "gh-linked-456",
+        avatarUrl: null,
+      });
+    });
+  });
+
+  describe("findByApiKey", () => {
+    it("returns user when key matches and is not expired", async () => {
+      const mockApiRow = {
+        id: "key-100",
+        userId: "user-001",
+        keyHash: "hashed:my-api-key",
+        name: "test-key",
+        expiresAt: null,
+        createdAt: new Date(),
+      };
+      const mockUser = {
+        id: "user-001",
+        email: "apiuser@example.com",
+        passwordHash: "hashed:pw",
+        name: "API User",
+        role: "user",
+        apiKey: null,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      };
+
+      // First call returns api keys (no .from().where(), just .from())
+      mockSelect
+        .mockReturnValueOnce({
+          from: vi.fn().mockResolvedValue([mockApiRow]),
+        })
+        .mockReturnValueOnce(chainWhere([mockUser]));
+
+      const { findByApiKey } = await import("./user-service.js");
+      const result = await findByApiKey("my-api-key");
+      expect(result).toEqual(mockUser);
+    });
+
+    it("returns null when key does not match", async () => {
+      const mockApiRow = {
+        id: "key-100",
+        userId: "user-001",
+        keyHash: "hashed:correct-key",
+        name: "test-key",
+        expiresAt: null,
+        createdAt: new Date(),
+      };
+
+      mockSelect.mockReturnValueOnce({
+        from: vi.fn().mockResolvedValue([mockApiRow]),
+      });
+
+      const { findByApiKey } = await import("./user-service.js");
+      const result = await findByApiKey("wrong-key");
+      expect(result).toBeNull();
+    });
+
+    it("returns null when key is expired", async () => {
+      const pastDate = new Date("2020-01-01");
+      const mockApiRow = {
+        id: "key-expired",
+        userId: "user-001",
+        keyHash: "hashed:expired-key",
+        name: "expired-key",
+        expiresAt: pastDate,
+        createdAt: new Date(),
+      };
+
+      mockSelect.mockReturnValueOnce({
+        from: vi.fn().mockResolvedValue([mockApiRow]),
+      });
+
+      const { findByApiKey } = await import("./user-service.js");
+      const result = await findByApiKey("expired-key");
+      expect(result).toBeNull();
+    });
+
+    it("returns null when no api keys exist", async () => {
+      mockSelect.mockReturnValueOnce({
+        from: vi.fn().mockResolvedValue([]),
+      });
+
+      const { findByApiKey } = await import("./user-service.js");
+      const result = await findByApiKey("any-key");
+      expect(result).toBeNull();
+    });
+  });
+
+  describe("createApiKey with expiry", () => {
+    it("passes expiresAt date to insert", async () => {
+      const expiry = new Date("2027-06-15");
+      const mockRecord = {
+        id: "key-exp-001",
+        userId: "user-001",
+        keyHash: "hashed:" + "a".repeat(64),
+        name: "expiring-key",
+        expiresAt: expiry,
+        createdAt: new Date("2026-01-15"),
+      };
+      const mockValues = vi.fn().mockReturnValue({
+        returning: vi.fn().mockResolvedValue([mockRecord]),
+      });
+      mockInsert.mockReturnValue({ values: mockValues });
+
+      const { createApiKey } = await import("./user-service.js");
+      const result = await createApiKey("user-001", "expiring-key", expiry);
+
+      expect(result.record.expiresAt).toBe("2027-06-15T00:00:00.000Z");
+      expect(mockValues).toHaveBeenCalledWith(
+        expect.objectContaining({ expiresAt: expiry }),
+      );
+    });
+  });
+
+  describe("createUser edge cases", () => {
+    it("trims and lowercases email with whitespace", async () => {
+      const mockUser = {
+        id: "user-trim",
+        email: "trimmed@example.com",
+        passwordHash: "hashed:pw",
+        name: null,
+        role: "user",
+        apiKey: null,
+        createdAt: new Date("2026-01-15"),
+        updatedAt: new Date("2026-01-15"),
+      };
+      const mockValues = vi.fn().mockReturnValue({
+        returning: vi.fn().mockResolvedValue([mockUser]),
+      });
+      mockInsert.mockReturnValue({ values: mockValues });
+
+      const { createUser } = await import("./user-service.js");
+      await createUser({
+        email: "  Trimmed@Example.com  ",
+        password: "pw",
+      });
+
+      expect(mockValues).toHaveBeenCalledWith(
+        expect.objectContaining({
+          email: "trimmed@example.com",
+          name: null,
+        }),
+      );
     });
   });
 });

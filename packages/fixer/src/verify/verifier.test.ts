@@ -213,4 +213,261 @@ describe("verifyPatch", () => {
     expect(result.passed).toBe(false);
     expect(result.details).toContain("Rescan failed");
   });
+
+  it("handles bandit engine rescan with no findings", async () => {
+    execa.mockImplementation(async (cmd: string) => {
+      if (cmd === "patch") {
+        return { stdout: "", stderr: "", exitCode: 0 } as never;
+      }
+      if (cmd === "bandit") {
+        return {
+          stdout: JSON.stringify({ results: [] }),
+          stderr: "",
+          exitCode: 0,
+        } as never;
+      }
+      return { stdout: "", stderr: "", exitCode: 0 } as never;
+    });
+
+    const finding = makeFinding({ engine: "bandit", ruleId: "B101" });
+    const result = await verifyPatch("patch content", "/tmp/target", finding);
+
+    expect(result.passed).toBe(true);
+    expect(result.details).toContain("finding resolved");
+  });
+
+  it("handles bandit engine rescan with finding still present", async () => {
+    execa.mockImplementation(async (cmd: string) => {
+      if (cmd === "patch") {
+        return { stdout: "", stderr: "", exitCode: 0 } as never;
+      }
+      if (cmd === "bandit") {
+        return {
+          stdout: JSON.stringify({
+            results: [
+              {
+                test_id: "B101",
+                filename: "src/app.ts",
+                line_number: 42,
+                issue_severity: "HIGH",
+                issue_text: "Use of assert detected",
+                issue_cwe: { id: 703 },
+              },
+            ],
+          }),
+          stderr: "",
+          exitCode: 0,
+        } as never;
+      }
+      return { stdout: "", stderr: "", exitCode: 0 } as never;
+    });
+
+    const finding = makeFinding({
+      engine: "bandit",
+      ruleId: "B101",
+      filePath: "src/app.ts",
+      lineNumber: 42,
+    });
+    const result = await verifyPatch("patch content", "/tmp/target", finding);
+
+    expect(result.passed).toBe(false);
+    expect(result.details).toContain("still present");
+    expect(result.rescanFindings).toBeDefined();
+    expect(result.rescanFindings![0]!.cweId).toBe("CWE-703");
+  });
+
+  it("handles osv-scanner engine rescan with no findings", async () => {
+    execa.mockImplementation(async (cmd: string) => {
+      if (cmd === "patch") {
+        return { stdout: "", stderr: "", exitCode: 0 } as never;
+      }
+      if (cmd === "osv-scanner") {
+        return {
+          stdout: JSON.stringify({ results: [] }),
+          stderr: "",
+          exitCode: 0,
+        } as never;
+      }
+      return { stdout: "", stderr: "", exitCode: 0 } as never;
+    });
+
+    const finding = makeFinding({ engine: "osv-scanner", ruleId: "GHSA-abc" });
+    const result = await verifyPatch("patch content", "/tmp/target", finding);
+
+    expect(result.passed).toBe(true);
+  });
+
+  it("handles trivy rescan with findings still present", async () => {
+    execa.mockImplementation(async (cmd: string) => {
+      if (cmd === "patch") {
+        return { stdout: "", stderr: "", exitCode: 0 } as never;
+      }
+      if (cmd === "trivy") {
+        return {
+          stdout: JSON.stringify({
+            Results: [
+              {
+                Target: "src/app.ts",
+                Vulnerabilities: [
+                  {
+                    VulnerabilityID: "CVE-2023-1234",
+                    Severity: "HIGH",
+                    Title: "CVE Title",
+                    Description: "CVE Desc",
+                    PkgName: "lodash",
+                  },
+                ],
+              },
+            ],
+          }),
+          stderr: "",
+          exitCode: 0,
+        } as never;
+      }
+      return { stdout: "", stderr: "", exitCode: 0 } as never;
+    });
+
+    const finding = makeFinding({
+      engine: "trivy",
+      ruleId: "CVE-2023-1234",
+      filePath: "src/app.ts",
+      lineNumber: 0,
+    });
+    const result = await verifyPatch("patch content", "/tmp/target", finding);
+
+    expect(result.passed).toBe(false);
+    expect(result.details).toContain("still present");
+  });
+
+  it("falls back to manual patch when patch command fails but hunk matches", async () => {
+    const callCount = { patch: 0 };
+    execa.mockImplementation(async (cmd: string) => {
+      if (cmd === "patch") {
+        callCount.patch++;
+        throw new Error("patch command not found");
+      }
+      if (cmd === "semgrep") {
+        return {
+          stdout: JSON.stringify({ results: [] }),
+          stderr: "",
+          exitCode: 0,
+        } as never;
+      }
+      return { stdout: "", stderr: "", exitCode: 0 } as never;
+    });
+
+    vi.mocked(readFile).mockImplementation(async (_path: unknown) => {
+      const p = String(_path);
+      if (p.endsWith("fix.patch")) {
+        return "--- a/src/app.ts\n+++ b/src/app.ts\n@@ -1 +1 @@\n-eval(x)\n+JSON.parse(x)\n";
+      }
+      return "some code\neval(x)\nmore code\n";
+    });
+
+    const finding = makeFinding();
+    const result = await verifyPatch(
+      "--- a/src/app.ts\n+++ b/src/app.ts\n@@ -1 +1 @@\n-eval(x)\n+JSON.parse(x)\n",
+      "/tmp/target",
+      finding,
+    );
+
+    expect(callCount.patch).toBe(1);
+    expect(result.passed).toBe(true);
+  });
+
+  it("handles rescan exception (not JSON parse error)", async () => {
+    execa.mockImplementation(async (cmd: string) => {
+      if (cmd === "patch") {
+        return { stdout: "", stderr: "", exitCode: 0 } as never;
+      }
+      if (cmd === "semgrep") {
+        throw new Error("semgrep binary not found");
+      }
+      return { stdout: "", stderr: "", exitCode: 0 } as never;
+    });
+
+    const finding = makeFinding();
+    const result = await verifyPatch("patch content", "/tmp/target", finding);
+
+    expect(result.passed).toBe(false);
+    expect(result.details).toContain("Rescan failed");
+    expect(result.details).toContain("semgrep binary not found");
+  });
+
+  it("returns rescanFindings when patch resolves the original finding", async () => {
+    execa.mockImplementation(async (cmd: string) => {
+      if (cmd === "patch") {
+        return { stdout: "", stderr: "", exitCode: 0 } as never;
+      }
+      if (cmd === "semgrep") {
+        return {
+          stdout: JSON.stringify({
+            results: [
+              {
+                check_id: "different-rule",
+                path: "src/other.ts",
+                start: { line: 99 },
+                extra: {
+                  severity: "WARNING",
+                  message: "Other issue",
+                },
+              },
+            ],
+          }),
+          stderr: "",
+          exitCode: 0,
+        } as never;
+      }
+      return { stdout: "", stderr: "", exitCode: 0 } as never;
+    });
+
+    const finding = makeFinding();
+    const result = await verifyPatch("patch content", "/tmp/target", finding);
+
+    expect(result.passed).toBe(true);
+    expect(result.rescanFindings).toHaveLength(1);
+    expect(result.rescanFindings![0]!.ruleId).toBe("different-rule");
+  });
+
+  it("handles trivy misconfigurations in rescan output", async () => {
+    execa.mockImplementation(async (cmd: string) => {
+      if (cmd === "patch") {
+        return { stdout: "", stderr: "", exitCode: 0 } as never;
+      }
+      if (cmd === "trivy") {
+        return {
+          stdout: JSON.stringify({
+            Results: [
+              {
+                Target: "Dockerfile",
+                Misconfigurations: [
+                  {
+                    ID: "DS001",
+                    Severity: "MEDIUM",
+                    Title: "Root user",
+                    Description: "Running as root",
+                  },
+                ],
+              },
+            ],
+          }),
+          stderr: "",
+          exitCode: 0,
+        } as never;
+      }
+      return { stdout: "", stderr: "", exitCode: 0 } as never;
+    });
+
+    const finding = makeFinding({
+      engine: "trivy",
+      ruleId: "DS002",
+      filePath: "Dockerfile",
+      lineNumber: 0,
+    });
+    const result = await verifyPatch("patch content", "/tmp/target", finding);
+
+    expect(result.passed).toBe(true);
+    expect(result.rescanFindings).toHaveLength(1);
+    expect(result.rescanFindings![0]!.ruleId).toBe("DS001");
+  });
 });

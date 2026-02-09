@@ -157,4 +157,56 @@ describe("scan-activities", () => {
       });
     });
   });
+
+  describe("cloneRepo edge cases", () => {
+    it("should not publish logs when jobId is not provided", async () => {
+      await cloneRepo("https://github.com/test/repo.git", "/tmp/workdir");
+
+      expect(publishLog).not.toHaveBeenCalled();
+    });
+
+    it("should handle repo URLs with authentication tokens", async () => {
+      await cloneRepo("https://token@github.com/test/repo.git", "/tmp/workdir");
+
+      expect(mockExec).toHaveBeenCalledWith("git", [
+        "clone",
+        "--depth",
+        "1",
+        "https://token@github.com/test/repo.git",
+        "/tmp/workdir",
+      ]);
+    });
+  });
+
+  describe("runScan edge cases", () => {
+    it("should not publish logs when jobId is not provided", async () => {
+      await runScan("/tmp/workdir");
+      expect(publishLog).not.toHaveBeenCalled();
+    });
+
+    it("should propagate scanner errors", async () => {
+      vi.mocked(scanTarget).mockRejectedValueOnce(new Error("Scanner crashed"));
+
+      await expect(runScan("/tmp/workdir")).rejects.toThrow("Scanner crashed");
+    });
+
+    it("should include engine names in log when engines are specified and jobId given", async () => {
+      await runScan("/tmp/workdir", ["semgrep", "trivy"], "job-789");
+
+      expect(publishLog).toHaveBeenCalledWith(
+        "job-789",
+        "runScan",
+        "info",
+        expect.stringContaining("semgrep, trivy"),
+      );
+    });
+
+    it("should return scan result summary", async () => {
+      const result = await runScan("/tmp/workdir");
+
+      expect(result.summary.total).toBe(1);
+      expect(result.summary.high).toBe(1);
+      expect(result.scanId).toBe("test-scan");
+    });
+  });
 });
