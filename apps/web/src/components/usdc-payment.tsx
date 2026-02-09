@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   useAccount,
   useReadContract,
@@ -91,19 +91,19 @@ export function UsdcPayment({ fixId, amount, onSuccess }: UsdcPaymentProps) {
       hash: depositTxHash,
     });
 
-  // Handle step transitions based on confirmed state
-  useEffect(() => {
-    if (approveConfirmed && step === "approve") {
-      setStep("deposit");
-    }
-  }, [approveConfirmed, step]);
+  // Derive resolved step from confirmation status (avoids setState in effects)
+  const resolvedStep = useMemo((): Step => {
+    if (step === "confirming" && depositConfirmed) return "done";
+    if (step === "approve" && approveConfirmed) return "deposit";
+    return step;
+  }, [step, approveConfirmed, depositConfirmed]);
 
+  // Notify parent when deposit confirms (calls prop callback, not setState)
   useEffect(() => {
-    if (depositConfirmed && step === "confirming") {
-      setStep("done");
-      if (depositTxHash) onSuccess?.(depositTxHash);
+    if (depositConfirmed && depositTxHash) {
+      onSuccess?.(depositTxHash);
     }
-  }, [depositConfirmed, step, depositTxHash, onSuccess]);
+  }, [depositConfirmed, depositTxHash, onSuccess]);
 
   function handleApprove() {
     setErrorMsg(null);
@@ -157,7 +157,7 @@ export function UsdcPayment({ fixId, amount, onSuccess }: UsdcPaymentProps) {
     );
   }
 
-  if (step === "done") {
+  if (resolvedStep === "done") {
     return (
       <div className="flex items-center gap-2 text-sm text-green-400">
         <CheckCircle2 className="h-4 w-4" />
@@ -176,7 +176,7 @@ export function UsdcPayment({ fixId, amount, onSuccess }: UsdcPaymentProps) {
     );
   }
 
-  if (step === "error") {
+  if (resolvedStep === "error") {
     return (
       <div className="space-y-3">
         <div className="flex items-center gap-2 text-sm text-destructive">
@@ -205,9 +205,9 @@ export function UsdcPayment({ fixId, amount, onSuccess }: UsdcPaymentProps) {
         </p>
       )}
 
-      {(step === "approve" || step === "deposit") && (
+      {(resolvedStep === "approve" || resolvedStep === "deposit") && (
         <div className="flex gap-2">
-          {!hasAllowance && step === "approve" && (
+          {!hasAllowance && resolvedStep === "approve" && (
             <Button
               size="sm"
               disabled={isApproving || isWaitingApprove || !!insufficientBalance}
@@ -219,7 +219,7 @@ export function UsdcPayment({ fixId, amount, onSuccess }: UsdcPaymentProps) {
               1. Approve USDC
             </Button>
           )}
-          {(hasAllowance || step === "deposit") && (
+          {(hasAllowance || resolvedStep === "deposit") && (
             <Button
               size="sm"
               disabled={isDepositing || isWaitingDeposit || !!insufficientBalance}
@@ -234,7 +234,7 @@ export function UsdcPayment({ fixId, amount, onSuccess }: UsdcPaymentProps) {
         </div>
       )}
 
-      {step === "confirming" && (
+      {resolvedStep === "confirming" && (
         <div className="flex items-center gap-2 text-sm text-muted-foreground">
           <Loader2 className="h-4 w-4 animate-spin" />
           Waiting for confirmation...
