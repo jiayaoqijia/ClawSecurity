@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useMemo } from "react";
+import { useParams } from "next/navigation";
 import {
   useReactTable,
   getCoreRowModel,
@@ -21,9 +22,12 @@ import {
 } from "@/components/ui/table";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Button } from "@/components/ui/button";
 import { SeverityBadge } from "@/components/severity-badge";
-import { mockFindings, type Finding, type Severity } from "@/lib/mock-data";
-import { ChevronDown, ChevronUp, ChevronsUpDown, FileCode } from "lucide-react";
+import { useScan } from "@/lib/hooks/use-scan";
+import type { Finding, Severity } from "@/lib/mock-data";
+import { ChevronDown, ChevronUp, ChevronsUpDown, FileCode, RefreshCw } from "lucide-react";
 
 const severityOrder: Record<Severity, number> = {
   critical: 0,
@@ -87,14 +91,39 @@ const columns: ColumnDef<Finding>[] = [
   },
 ];
 
+function ScanResultsSkeleton() {
+  return (
+    <div className="space-y-6">
+      <div className="space-y-2">
+        <Skeleton className="h-8 w-48" />
+        <Skeleton className="h-4 w-72" />
+      </div>
+      <Skeleton className="h-10 w-64" />
+      <Card>
+        <CardHeader>
+          <Skeleton className="h-6 w-32" />
+        </CardHeader>
+        <CardContent className="space-y-3">
+          {Array.from({ length: 5 }).map((_, i) => (
+            <Skeleton key={i} className="h-10 w-full" />
+          ))}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
 export default function ScanResultsPage() {
+  const params = useParams<{ id: string }>();
+  const { scan, findings, isLoading, error, refetch } = useScan(params.id);
+
   const [sorting, setSorting] = useState<SortingState>([
     { id: "severity", desc: false },
   ]);
   const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
   const [expandedRow, setExpandedRow] = useState<string | null>(null);
 
-  const data = useMemo(() => mockFindings, []);
+  const data = useMemo(() => findings, [findings]);
 
   const table = useReactTable({
     data,
@@ -107,14 +136,28 @@ export default function ScanResultsPage() {
     state: { sorting, columnFilters },
   });
 
+  if (isLoading) {
+    return <ScanResultsSkeleton />;
+  }
+
   return (
     <div className="space-y-6">
       <div>
         <h1 className="text-3xl font-bold tracking-tight">Scan Results</h1>
         <p className="text-muted-foreground">
-          Findings for example/web-app
+          {scan ? `Findings for ${scan.repoUrl}` : `Scan ${params.id}`}
         </p>
       </div>
+
+      {error && (
+        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+          <span>Using cached data.</span>
+          <Button variant="ghost" size="sm" onClick={refetch}>
+            <RefreshCw className="mr-1 h-3 w-3" />
+            Retry
+          </Button>
+        </div>
+      )}
 
       <div className="flex items-center gap-2">
         <Input

@@ -1,72 +1,76 @@
 "use client";
 
+import { useState } from "react";
+import { useParams } from "next/navigation";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
+import { Skeleton } from "@/components/ui/skeleton";
 import { SeverityBadge } from "@/components/severity-badge";
-import { CreditCard, Wallet, FileCode, DollarSign } from "lucide-react";
+import { DiffViewer } from "@/components/diff-viewer";
+import { CreditCard, Wallet, FileCode, DollarSign, Loader2 } from "lucide-react";
+import { purchaseFix, ApiError } from "@/lib/api";
 import { mockFix, mockFindings } from "@/lib/mock-data";
 
-function DiffViewer({
-  oldCode,
-  newCode,
-}: {
-  oldCode: string;
-  newCode: string;
-}) {
-  const oldLines = oldCode.split("\n");
-  const newLines = newCode.split("\n");
-
+function FixSkeleton() {
   return (
-    <div className="grid grid-cols-2 gap-0 overflow-hidden rounded-lg border border-border font-mono text-xs">
-      <div className="border-r border-border">
-        <div className="bg-red-950/30 px-3 py-1.5 text-red-400">
-          Before (vulnerable)
-        </div>
-        <div className="bg-card p-0">
-          {oldLines.map((line, i) => (
-            <div
-              key={i}
-              className="flex border-b border-border/50 last:border-b-0"
-            >
-              <span className="w-8 shrink-0 select-none px-2 py-0.5 text-right text-muted-foreground">
-                {i + 1}
-              </span>
-              <pre className="flex-1 bg-red-950/10 px-2 py-0.5 text-red-300">
-                {line}
-              </pre>
-            </div>
-          ))}
-        </div>
+    <div className="space-y-6">
+      <div className="space-y-2">
+        <Skeleton className="h-8 w-48" />
+        <Skeleton className="h-4 w-72" />
       </div>
-      <div>
-        <div className="bg-green-950/30 px-3 py-1.5 text-green-400">
-          After (fixed)
-        </div>
-        <div className="bg-card p-0">
-          {newLines.map((line, i) => (
-            <div
-              key={i}
-              className="flex border-b border-border/50 last:border-b-0"
-            >
-              <span className="w-8 shrink-0 select-none px-2 py-0.5 text-right text-muted-foreground">
-                {i + 1}
-              </span>
-              <pre className="flex-1 bg-green-950/10 px-2 py-0.5 text-green-300">
-                {line}
-              </pre>
-            </div>
-          ))}
-        </div>
-      </div>
+      <Card>
+        <CardHeader>
+          <Skeleton className="h-6 w-64" />
+        </CardHeader>
+        <CardContent>
+          <Skeleton className="h-4 w-full" />
+          <Skeleton className="mt-2 h-4 w-48" />
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader>
+          <Skeleton className="h-6 w-32" />
+        </CardHeader>
+        <CardContent>
+          <Skeleton className="h-48 w-full" />
+        </CardContent>
+      </Card>
     </div>
   );
 }
 
 export default function FixPreviewPage() {
+  const params = useParams<{ id: string }>();
+  const [isPaying, setIsPaying] = useState<"stripe" | "crypto" | null>(null);
+  const [payError, setPayError] = useState<string | null>(null);
+  const [paid, setPaid] = useState(false);
+
+  // Use mock data with fallback; will be replaced with useFix hook when API supports listing fixes
   const fix = mockFix;
   const finding = mockFindings.find((f) => f.id === fix.findingId);
+
+  async function handlePurchase(method: "stripe" | "crypto") {
+    setPayError(null);
+    setIsPaying(method);
+    try {
+      await purchaseFix(params.id, method);
+      setPaid(true);
+    } catch (err) {
+      const message =
+        err instanceof ApiError
+          ? err.message
+          : "Payment failed. Please try again.";
+      setPayError(message);
+    } finally {
+      setIsPaying(null);
+    }
+  }
+
+  if (!fix) {
+    return <FixSkeleton />;
+  }
 
   return (
     <div className="space-y-6">
@@ -105,7 +109,11 @@ export default function FixPreviewPage() {
           <CardTitle>Code Diff</CardTitle>
         </CardHeader>
         <CardContent>
-          <DiffViewer oldCode={fix.oldCode} newCode={fix.newCode} />
+          <DiffViewer
+            oldCode={fix.oldCode}
+            newCode={fix.newCode}
+            fileName={finding?.file ?? "unknown"}
+          />
         </CardContent>
       </Card>
 
@@ -135,16 +143,45 @@ export default function FixPreviewPage() {
             </div>
           </div>
 
-          <div className="mt-6 grid gap-3 sm:grid-cols-2">
-            <Button className="w-full" size="lg">
-              <CreditCard className="mr-2 h-4 w-4" />
-              Pay with Stripe
-            </Button>
-            <Button variant="outline" className="w-full" size="lg">
-              <Wallet className="mr-2 h-4 w-4" />
-              Pay with USDC
-            </Button>
-          </div>
+          {payError && (
+            <p className="mt-3 text-sm text-destructive">{payError}</p>
+          )}
+
+          {paid ? (
+            <div className="mt-6 rounded-lg border border-green-600/50 bg-green-950/20 p-4 text-center text-sm text-green-400">
+              Payment successful! Your fix patch is ready.
+            </div>
+          ) : (
+            <div className="mt-6 grid gap-3 sm:grid-cols-2">
+              <Button
+                className="w-full"
+                size="lg"
+                disabled={isPaying !== null}
+                onClick={() => handlePurchase("stripe")}
+              >
+                {isPaying === "stripe" ? (
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                ) : (
+                  <CreditCard className="mr-2 h-4 w-4" />
+                )}
+                Pay with Stripe
+              </Button>
+              <Button
+                variant="outline"
+                className="w-full"
+                size="lg"
+                disabled={isPaying !== null}
+                onClick={() => handlePurchase("crypto")}
+              >
+                {isPaying === "crypto" ? (
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                ) : (
+                  <Wallet className="mr-2 h-4 w-4" />
+                )}
+                Pay with USDC
+              </Button>
+            </div>
+          )}
         </CardContent>
       </Card>
     </div>
