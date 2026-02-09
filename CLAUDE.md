@@ -6,12 +6,14 @@
 ## Project Structure & Module Organization
 
 - Source code: `packages/` (monorepo with pnpm workspaces)
-  - `packages/api/` - Hono REST API server + WebSocket streaming
-  - `packages/scanner/` - Security scanner orchestrator (Semgrep, Bandit, Trivy, osv-scanner)
+  - `packages/api/` - Hono REST API server + WebSocket + Temporal bridge
+  - `packages/scanner/` - Security scanner orchestrator (Semgrep, Trivy, osv-scanner) + 12 custom rules
   - `packages/fixer/` - Remediation engine (patch generation, verification, pricing)
   - `packages/payment/` - Stripe Meters + USDC escrow on Base L2
-  - `packages/worker/` - Remote Claude Code worker runtime + Temporal workflows
+  - `packages/worker/` - Temporal workflows + activities for scan/fix pipelines
+  - `packages/cli/` - `clawsec` CLI tool (scan, fix, report commands)
   - `packages/shared/` - Shared types and utilities
+- Infrastructure: `infra/docker/` (Dockerfiles), `.github/workflows/` (CI)
 - Frontend: `apps/web/` (Next.js 16 + shadcn/ui + Tailwind CSS v4)
 - Smart contracts: `contracts/` (Foundry + Solidity)
 - Reference submodule (read-only): `openclaw/`
@@ -23,7 +25,8 @@
 - Runtime baseline: Node **22+**, pnpm **10+**
 - Install deps: `pnpm install`
 - Type-check/build: `pnpm build` (or `pnpm check` for type-check only)
-- Tests: `pnpm test` (vitest, 150 tests across 18 test files)
+- Tests: `pnpm test` (vitest, 221 tests across 29 test files)
+- CLI: `pnpm --filter @clawsec/cli` or `npx clawsec scan <path>`
 - Dev API: `pnpm dev` (port 3001)
 - Dev frontend: `pnpm dev:web` (port 3000)
 - Single package: `pnpm --filter @clawsec/<name> test|check|build`
@@ -42,7 +45,7 @@
 - Naming: match source names with `*.test.ts`; e2e in `*.e2e.test.ts`.
 - Run `pnpm test` before pushing when you touch logic.
 - Mock external dependencies (execa, Stripe SDK, Viem) using `vi.mock()`.
-- Current: 150 tests across shared (13), scanner (44), fixer (40), payment (18), api (30), worker (5).
+- Current: 221 tests across shared (18), scanner (66), fixer (47), payment (18), api (58), worker (5), cli (9).
 
 ## Commit Rules
 
@@ -84,4 +87,5 @@
 
 - Phase 1 (Foundation): Done -- monorepo, all packages, DB schema, API routes, scanner engines, fixer, payment, dashboard
 - Phase 2 (Dashboard + Polish): Done -- API client, WebSocket hooks, diff viewer, xterm terminal, Nivo charts, review fixes, 150 tests, Temporal worker
-- Phase 3 (Remediation + Integration): In progress
+- Phase 3 (Remediation + Integration): Done -- end-to-end pipeline (BullMQ→Temporal bridge), CLI tool, 12 custom Semgrep rules, Docker/CI, 221 tests
+- Phase 4 (Payment + Frontend): In progress

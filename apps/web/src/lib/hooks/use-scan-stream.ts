@@ -39,8 +39,6 @@ export function useScanStream(scanId: string | null): UseScanStreamReturn {
   useEffect(() => {
     if (!scanId) {
       cleanup();
-      setStatus("disconnected");
-      setEvents([]);
       return;
     }
 
