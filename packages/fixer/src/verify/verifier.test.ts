@@ -14,8 +14,9 @@ vi.mock("execa", () => ({
   execa: vi.fn(),
 }));
 
-const { mkdtemp, cp, rm, writeFile, readFile } = await import("node:fs/promises");
-const { execa } = await import("execa");
+const { mkdtemp, cp, rm, readFile } = await import("node:fs/promises");
+const { execa: execaImport } = await import("execa");
+const execa = execaImport as unknown as ReturnType<typeof vi.fn>;
 const { verifyPatch } = await import("./verifier.js");
 
 function makeFinding(overrides: Partial<Finding> = {}): Finding {
@@ -43,7 +44,7 @@ describe("verifyPatch", () => {
 
   it("returns passed=true when patch resolves the finding", async () => {
     // Patch applies successfully
-    vi.mocked(execa).mockImplementation(async (cmd: string) => {
+    execa.mockImplementation(async (cmd: string) => {
       if (cmd === "patch") {
         return { stdout: "", stderr: "", exitCode: 0 } as never;
       }
@@ -80,7 +81,7 @@ describe("verifyPatch", () => {
 
   it("returns passed=false when finding still present after patch", async () => {
     // Patch applies successfully
-    vi.mocked(execa).mockImplementation(async (cmd: string) => {
+    execa.mockImplementation(async (cmd: string) => {
       if (cmd === "patch") {
         return { stdout: "", stderr: "", exitCode: 0 } as never;
       }
@@ -116,7 +117,7 @@ describe("verifyPatch", () => {
 
   it("returns passed=false when patch fails to apply", async () => {
     // patch command fails
-    vi.mocked(execa).mockRejectedValue(new Error("patch failed"));
+    execa.mockRejectedValue(new Error("patch failed"));
     // Manual fallback: readFile returns a patch with a hunk that references
     // content not present in the target file, so applyHunk returns null
     vi.mocked(readFile).mockImplementation(async (_path: unknown) => {
@@ -136,7 +137,7 @@ describe("verifyPatch", () => {
   });
 
   it("cleans up temp directory even on failure", async () => {
-    vi.mocked(execa).mockRejectedValue(new Error("patch failed"));
+    execa.mockRejectedValue(new Error("patch failed"));
     vi.mocked(readFile).mockImplementation(async (_path: unknown) => {
       const p = String(_path);
       if (p.endsWith("fix.patch")) {
@@ -156,7 +157,7 @@ describe("verifyPatch", () => {
 
   it("returns passed=true for unknown engine (optimistic pass)", async () => {
     // Patch applies successfully
-    vi.mocked(execa).mockImplementation(async (cmd: string) => {
+    execa.mockImplementation(async (cmd: string) => {
       if (cmd === "patch") {
         return { stdout: "", stderr: "", exitCode: 0 } as never;
       }
@@ -170,7 +171,7 @@ describe("verifyPatch", () => {
   });
 
   it("handles trivy engine rescan", async () => {
-    vi.mocked(execa).mockImplementation(async (cmd: string) => {
+    execa.mockImplementation(async (cmd: string) => {
       if (cmd === "patch") {
         return { stdout: "", stderr: "", exitCode: 0 } as never;
       }
@@ -191,7 +192,7 @@ describe("verifyPatch", () => {
   });
 
   it("handles rescan failure gracefully", async () => {
-    vi.mocked(execa).mockImplementation(async (cmd: string) => {
+    execa.mockImplementation(async (cmd: string) => {
       if (cmd === "patch") {
         return { stdout: "", stderr: "", exitCode: 0 } as never;
       }
