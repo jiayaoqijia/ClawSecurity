@@ -20,6 +20,11 @@ vi.mock("../queue/scan-queue.js", () => ({
   enqueueScan: vi.fn(),
 }));
 
+// Mock audit service (fire-and-forget, no-op in tests)
+vi.mock("../services/audit-service.js", () => ({
+  logAuditAction: vi.fn(),
+}));
+
 const { db } = await import("../db/index.js");
 const { enqueueScan } = await import("../queue/scan-queue.js");
 const { scan } = await import("../routes/scan.js");

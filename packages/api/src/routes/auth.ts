@@ -1,0 +1,146 @@
+import { Hono } from "hono";
+import {
+  createUser,
+  findByEmail,
+  validatePassword,
+  createApiKey,
+  deleteApiKey,
+  listApiKeys,
+  toPublicUser,
+} from "../services/user-service.js";
+import { signToken, requireAuth } from "../middleware/auth.js";
+
+const auth = new Hono();
+
+const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+// POST /register - Create a new user
+auth.post("/register", async (c) => {
+  const body = await c.req.json().catch(() => ({}));
+  const { email, password, name } = body as {
+    email?: unknown;
+    password?: unknown;
+    name?: unknown;
+  };
+
+  if (!email || typeof email !== "string" || !emailPattern.test(email)) {
+    return c.json({ error: "A valid email is required", status: 400 }, 400);
+  }
+  if (!password || typeof password !== "string" || password.length < 8) {
+    return c.json(
+      { error: "Password must be at least 8 characters", status: 400 },
+      400,
+    );
+  }
+  if (name !== undefined && typeof name !== "string") {
+    return c.json({ error: "name must be a string", status: 400 }, 400);
+  }
+
+  const existing = await findByEmail(email);
+  if (existing) {
+    return c.json({ error: "Email already registered", status: 409 }, 409);
+  }
+
+  const user = await createUser({
+    email,
+    password,
+    name: typeof name === "string" ? name : undefined,
+  });
+  const token = await signToken(user.id);
+
+  return c.json({ user, token }, 201);
+});
+
+// POST /login - Authenticate and get JWT
+auth.post("/login", async (c) => {
+  const body = await c.req.json().catch(() => ({}));
+  const { email, password } = body as {
+    email?: unknown;
+    password?: unknown;
+  };
+
+  if (!email || typeof email !== "string") {
+    return c.json({ error: "email is required", status: 400 }, 400);
+  }
+  if (!password || typeof password !== "string") {
+    return c.json({ error: "password is required", status: 400 }, 400);
+  }
+
+  const user = await findByEmail(email);
+  if (!user) {
+    return c.json({ error: "Invalid email or password", status: 401 }, 401);
+  }
+
+  const valid = await validatePassword(user, password);
+  if (!valid) {
+    return c.json({ error: "Invalid email or password", status: 401 }, 401);
+  }
+
+  const token = await signToken(user.id);
+  return c.json({ user: toPublicUser(user), token });
+});
+
+// GET /me - Get current user (requires auth)
+auth.get("/me", requireAuth, async (c) => {
+  const user = c.get("user");
+  return c.json(user);
+});
+
+// POST /api-keys - Create a new API key (requires auth)
+auth.post("/api-keys", requireAuth, async (c) => {
+  const user = c.get("user");
+  if (!user) {
+    return c.json({ error: "Authentication required", status: 401 }, 401);
+  }
+
+  const body = await c.req.json().catch(() => ({}));
+  const { name, expiresAt } = body as {
+    name?: unknown;
+    expiresAt?: unknown;
+  };
+
+  if (!name || typeof name !== "string") {
+    return c.json({ error: "name is required and must be a string", status: 400 }, 400);
+  }
+
+  let expiry: Date | undefined;
+  if (expiresAt !== undefined) {
+    const parsed = new Date(expiresAt as string);
+    if (isNaN(parsed.getTime())) {
+      return c.json({ error: "expiresAt must be a valid date", status: 400 }, 400);
+    }
+    expiry = parsed;
+  }
+
+  const result = await createApiKey(user.id, name, expiry);
+  return c.json(result, 201);
+});
+
+// GET /api-keys - List API keys for current user (requires auth)
+auth.get("/api-keys", requireAuth, async (c) => {
+  const user = c.get("user");
+  if (!user) {
+    return c.json({ error: "Authentication required", status: 401 }, 401);
+  }
+
+  const keys = await listApiKeys(user.id);
+  return c.json(keys);
+});
+
+// DELETE /api-keys/:id - Delete an API key (requires auth)
+auth.delete("/api-keys/:id", requireAuth, async (c) => {
+  const user = c.get("user");
+  if (!user) {
+    return c.json({ error: "Authentication required", status: 401 }, 401);
+  }
+
+  const keyId = c.req.param("id");
+  const deleted = await deleteApiKey(keyId, user.id);
+  if (!deleted) {
+    return c.json({ error: "API key not found", status: 404 }, 404);
+  }
+
+  return c.json({ ok: true });
+});
+
+export { auth };

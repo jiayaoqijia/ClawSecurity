@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import type { ScanRequest } from "@clawsec/shared";
 import { createScan, getScan, getScanFindings } from "../services/scan-service.js";
+import { logAuditAction } from "../services/audit-service.js";
 
 const scan = new Hono();
 
@@ -16,6 +17,16 @@ scan.post("/", async (c) => {
   }
 
   const result = await createScan(body.repoUrl);
+
+  logAuditAction({
+    action: "scan.created",
+    resource: "scan",
+    resourceId: result.id,
+    details: { repoUrl: body.repoUrl },
+    ipAddress: c.req.header("x-forwarded-for")?.split(",")[0]?.trim() ?? c.req.header("x-real-ip") ?? null,
+    userAgent: c.req.header("user-agent") ?? null,
+  });
+
   return c.json(result, 201);
 });
 

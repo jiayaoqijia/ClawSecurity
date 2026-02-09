@@ -8,6 +8,11 @@ vi.mock("../services/scan-service.js", () => ({
   getScanFindings: vi.fn(),
 }));
 
+// Mock audit service (fire-and-forget, no-op in tests)
+vi.mock("../services/audit-service.js", () => ({
+  logAuditAction: vi.fn(),
+}));
+
 const { createScan, getScan, getScanFindings } = await import(
   "../services/scan-service.js"
 );

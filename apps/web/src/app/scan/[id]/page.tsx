@@ -26,7 +26,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { SeverityBadge } from "@/components/severity-badge";
 import { useScan } from "@/lib/hooks/use-scan";
-import type { Finding, Severity } from "@/lib/mock-data";
+import type { Finding, Severity } from "@/lib/types";
 import { ChevronDown, ChevronUp, ChevronsUpDown, FileCode, RefreshCw } from "lucide-react";
 
 const severityOrder: Record<Severity, number> = {

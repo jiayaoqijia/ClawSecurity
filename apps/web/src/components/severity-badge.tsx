@@ -1,6 +1,6 @@
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
-import type { Severity } from "@/lib/mock-data";
+import type { Severity } from "@/lib/types";
 
 const severityConfig: Record<
   Severity,

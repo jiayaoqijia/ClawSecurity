@@ -1,0 +1,737 @@
+openapi: 3.1.0
+info:
+  title: ClawSecurity API
+  description: Security scanning and remediation platform API
+  version: 1.0.0
+  contact:
+    name: ClawSecurity
+    url: https://github.com/alt-research/clawsecurity
+
+servers:
+  - url: http://localhost:3001
+    description: Local development server
+
+paths:
+  /health:
+    get:
+      operationId: getHealth
+      summary: Health check
+      description: Returns basic health status of the API server.
+      tags: [Health]
+      responses:
+        "200":
+          description: Server is healthy
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, timestamp]
+                properties:
+                  status:
+                    type: string
+                    enum: [ok]
+                  timestamp:
+                    type: string
+                    format: date-time
+
+  /health/ready:
+    get:
+      operationId: getHealthReady
+      summary: Readiness check
+      description: Checks database connectivity. Returns 503 if the database is unavailable.
+      tags: [Health]
+      responses:
+        "200":
+          description: Server is ready
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status:
+                    type: string
+                    enum: [ready]
+        "503":
+          description: Database unavailable
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, error]
+                properties:
+                  status:
+                    type: string
+                    enum: [unavailable]
+                  error:
+                    type: string
+
+  /api/v1/scan:
+    post:
+      operationId: createScan
+      summary: Submit a new scan
+      description: Queues a security scan for the given repository URL.
+      tags: [Scan]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ScanRequest"
+      responses:
+        "201":
+          description: Scan created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScanResponse"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /api/v1/scan/{id}:
+    get:
+      operationId: getScan
+      summary: Get scan status
+      description: Returns the current status and metadata for a scan.
+      tags: [Scan]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+          description: Scan ID
+      responses:
+        "200":
+          description: Scan details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScanResponse"
+        "404":
+          description: Scan not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /api/v1/scan/{id}/findings:
+    get:
+      operationId: getScanFindings
+      summary: Get scan findings
+      description: Returns security findings for a completed scan, with optional filtering.
+      tags: [Scan]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+          description: Scan ID
+        - name: severity
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [critical, high, medium, low]
+          description: Filter findings by severity
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+          description: Maximum number of findings to return
+        - name: offset
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 0
+          description: Number of findings to skip for pagination
+      responses:
+        "200":
+          description: List of findings
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/FindingResponse"
+
+  /api/v1/fix/preview:
+    post:
+      operationId: getFixPreview
+      summary: Preview a fix
+      description: Generates a redacted patch preview and price quote for a finding.
+      tags: [Fix]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [findingId]
+              properties:
+                findingId:
+                  type: string
+      responses:
+        "200":
+          description: Fix preview with price quote
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FixPreviewResponse"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Fix not found for this finding
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /api/v1/fix/purchase:
+    post:
+      operationId: purchaseFix
+      summary: Purchase a fix
+      description: Initiates payment for a fix patch.
+      tags: [Fix]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [fixId, paymentMethod]
+              properties:
+                fixId:
+                  type: string
+                paymentMethod:
+                  type: string
+                  enum: [stripe, crypto]
+      responses:
+        "200":
+          description: Purchase initiated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FixPurchaseResponse"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Fix not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /api/v1/fix/checkout:
+    post:
+      operationId: createStripeCheckout
+      summary: Create Stripe checkout session
+      description: Creates a Stripe Checkout session for purchasing a fix.
+      tags: [Fix]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [fixId, priceCents]
+              properties:
+                fixId:
+                  type: string
+                priceCents:
+                  type: number
+                  minimum: 1
+                  description: Price in cents (must be positive)
+      responses:
+        "200":
+          description: Checkout session created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CheckoutSessionResponse"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Failed to create checkout session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /api/v1/fix/{id}/patch:
+    get:
+      operationId: getFixPatch
+      summary: Get fix patch
+      description: Returns the full patch for a purchased fix. Returns 402 if the fix has not been paid for.
+      tags: [Fix]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+          description: Fix ID
+      responses:
+        "200":
+          description: Fix patch
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FixPatchResponse"
+        "402":
+          description: Payment required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Fix not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /api/v1/billing:
+    get:
+      operationId: getBillingStats
+      summary: Get billing statistics
+      description: Returns aggregate billing statistics for the current user.
+      tags: [Billing]
+      responses:
+        "200":
+          description: Billing statistics
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BillingStatsResponse"
+
+  /api/v1/billing/history:
+    get:
+      operationId: getBillingHistory
+      summary: Get billing history
+      description: Returns payment history with optional filtering by time period and payment method.
+      tags: [Billing]
+      parameters:
+        - name: days
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+          description: Number of days to look back
+        - name: method
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [stripe, crypto]
+          description: Filter by payment method
+      responses:
+        "200":
+          description: Billing history
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/BillingHistoryItem"
+        "400":
+          description: Invalid parameters
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /api/v1/webhooks/stripe:
+    post:
+      operationId: handleStripeWebhook
+      summary: Stripe webhook handler
+      description: Receives and processes Stripe webhook events. Requires a valid stripe-signature header.
+      tags: [Webhooks]
+      parameters:
+        - name: stripe-signature
+          in: header
+          required: true
+          schema:
+            type: string
+          description: Stripe webhook signature for verification
+      requestBody:
+        required: true
+        content:
+          text/plain:
+            schema:
+              type: string
+              description: Raw webhook event body
+      responses:
+        "200":
+          description: Webhook processed
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [received, event]
+                properties:
+                  received:
+                    type: boolean
+                  event:
+                    type: string
+        "400":
+          description: Missing signature or verification failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /api/v1/workers:
+    get:
+      operationId: listWorkers
+      summary: List workers
+      description: Returns all registered worker instances and their current status.
+      tags: [Workers]
+      responses:
+        "200":
+          description: List of workers
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/WorkerResponse"
+
+    post:
+      operationId: registerWorker
+      summary: Register a new worker
+      description: Registers a new worker instance with the API server.
+      tags: [Workers]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name:
+                  type: string
+                  description: Worker name
+                capacity:
+                  type: object
+                  additionalProperties: true
+                  description: Worker capacity metadata
+      responses:
+        "201":
+          description: Worker registered
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkerResponse"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /api/v1/workers/{id}/heartbeat:
+    post:
+      operationId: workerHeartbeat
+      summary: Worker heartbeat
+      description: Updates the worker's last heartbeat timestamp and optionally its current job.
+      tags: [Workers]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+          description: Worker ID
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                currentJobId:
+                  type: string
+                  description: ID of the job the worker is currently processing
+                metrics:
+                  type: object
+                  additionalProperties: true
+                  description: Worker performance metrics
+      responses:
+        "200":
+          description: Heartbeat received
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok]
+                properties:
+                  ok:
+                    type: boolean
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Worker not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /api/v1/pool:
+    get:
+      operationId: getPoolStatus
+      summary: Get worker pool status
+      description: Returns aggregate statistics about the worker pool.
+      tags: [Pool]
+      responses:
+        "200":
+          description: Pool status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PoolStatusResponse"
+
+components:
+  schemas:
+    ErrorResponse:
+      type: object
+      required: [error, status]
+      properties:
+        error:
+          type: string
+          description: Human-readable error message
+        status:
+          type: integer
+          description: HTTP status code
+
+    ScanRequest:
+      type: object
+      required: [repoUrl]
+      properties:
+        repoUrl:
+          type: string
+          description: Git repository URL (HTTPS or SSH)
+          pattern: "^(https://|git@)[\\w.\\-/:@]+$"
+
+    ScanResponse:
+      type: object
+      required: [id, repoUrl, status, findingsCount, createdAt]
+      properties:
+        id:
+          type: string
+        repoUrl:
+          type: string
+        status:
+          type: string
+          enum: [pending, running, completed, failed]
+        findingsCount:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+
+    FindingResponse:
+      type: object
+      required: [id, scanId, engine, ruleId, severity, filePath, lineNumber, title, description, fixAvailable, estimatedLoc]
+      properties:
+        id:
+          type: string
+        scanId:
+          type: string
+        engine:
+          type: string
+        ruleId:
+          type: string
+        severity:
+          type: string
+          enum: [critical, high, medium, low]
+        filePath:
+          type: string
+        lineNumber:
+          type: integer
+        title:
+          type: string
+        description:
+          type: string
+        owaspCategory:
+          type: string
+        cweId:
+          type: string
+        fixAvailable:
+          type: boolean
+        estimatedLoc:
+          type: integer
+
+    FixPreviewResponse:
+      type: object
+      required: [findingId, redactedPatch, locCount, priceCents, currency]
+      properties:
+        findingId:
+          type: string
+        redactedPatch:
+          type: string
+        locCount:
+          type: integer
+        priceCents:
+          type: integer
+        currency:
+          type: string
+
+    FixPurchaseResponse:
+      type: object
+      required: [fixId, status]
+      properties:
+        fixId:
+          type: string
+        status:
+          type: string
+
+    CheckoutSessionResponse:
+      type: object
+      required: [url]
+      properties:
+        url:
+          type: string
+          format: uri
+
+    FixPatchResponse:
+      type: object
+      required: [patch]
+      properties:
+        patch:
+          type: string
+
+    BillingStatsResponse:
+      type: object
+      required: [totalSpent, totalLoc, paymentCount, averageRate]
+      properties:
+        totalSpent:
+          type: number
+          description: Total amount spent in dollars
+        totalLoc:
+          type: integer
+          description: Total lines of code fixed
+        paymentCount:
+          type: integer
+          description: Number of payments made
+        averageRate:
+          type: number
+          description: Average cost per LOC
+
+    BillingHistoryItem:
+      type: object
+      required: [id, fixId, amount, method, status, createdAt]
+      properties:
+        id:
+          type: string
+        fixId:
+          type: string
+        amount:
+          type: number
+        method:
+          type: string
+          enum: [stripe, crypto]
+        status:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+
+    WorkerResponse:
+      type: object
+      required: [id, name, status, lastHeartbeat, capacity, currentJobId]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+          nullable: true
+        status:
+          type: string
+        lastHeartbeat:
+          type: string
+          format: date-time
+          nullable: true
+        capacity:
+          type: object
+          additionalProperties: true
+          nullable: true
+        currentJobId:
+          type: string
+          nullable: true
+
+    PoolStatusResponse:
+      type: object
+      required: [activeWorkers, totalWorkers, queueDepth, avgScanTimeMs, utilization]
+      properties:
+        activeWorkers:
+          type: integer
+        totalWorkers:
+          type: integer
+        queueDepth:
+          type: integer
+        avgScanTimeMs:
+          type: number
+        utilization:
+          type: number
+          description: Worker utilization ratio (0-1)
+
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: JWT token for authenticated endpoints
+    apiKey:
+      type: apiKey
+      in: header
+      name: X-API-Key
+      description: API key for service-to-service communication
+
+tags:
+  - name: Health
+    description: Server health and readiness checks
+  - name: Scan
+    description: Security scan management
+  - name: Fix
+    description: Remediation patch generation and purchase
+  - name: Billing
+    description: Payment statistics and history
+  - name: Webhooks
+    description: Payment provider webhook handlers
+  - name: Workers
+    description: Worker instance management
+  - name: Pool
+    description: Worker pool monitoring

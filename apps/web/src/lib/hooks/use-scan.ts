@@ -8,9 +8,9 @@ import {
   type FindingResponse,
   ApiError,
 } from "@/lib/api";
-import { mockFindings, mockScans, type Finding } from "@/lib/mock-data";
+import type { Finding } from "@/lib/types";
 
-/** Map API finding shape to the mock Finding shape used by components. */
+/** Map API finding shape to the Finding shape used by components. */
 function toFinding(f: FindingResponse): Finding {
   return {
     id: f.id,
@@ -52,18 +52,8 @@ export function useScan(id: string): UseScanReturn {
       const message =
         err instanceof ApiError ? err.message : "Failed to fetch scan data";
       setError(message);
-      // Fallback to mock data in development
-      const mockScan = mockScans.find((s) => s.id === id);
-      if (mockScan) {
-        setScan({
-          id: mockScan.id,
-          repoUrl: mockScan.repoUrl,
-          status: mockScan.status,
-          findingsCount: mockScan.findingsCount,
-          createdAt: mockScan.createdAt,
-        });
-        setFindings(mockFindings);
-      }
+      setScan(null);
+      setFindings([]);
     } finally {
       setIsLoading(false);
     }

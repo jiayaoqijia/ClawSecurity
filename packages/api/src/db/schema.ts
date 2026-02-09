@@ -5,4 +5,7 @@ export {
   fixes,
   payments,
   workers,
+  users,
+  apiKeys,
+  auditLogs,
 } from "@clawsec/shared";

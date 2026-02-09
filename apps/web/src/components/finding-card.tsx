@@ -6,7 +6,7 @@ import {
 } from "@/components/ui/card";
 import { SeverityBadge } from "@/components/severity-badge";
 import { FileCode, MapPin } from "lucide-react";
-import type { Finding } from "@/lib/mock-data";
+import type { Finding } from "@/lib/types";
 
 interface FindingCardProps {
   finding: Finding;

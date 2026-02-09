@@ -21,6 +21,21 @@ vi.mock("../queue/fix-queue.js", () => ({
   enqueueFix: vi.fn(),
 }));
 
+// Mock audit service (fire-and-forget, no-op in tests)
+vi.mock("../services/audit-service.js", () => ({
+  logAuditAction: vi.fn(),
+}));
+
+// Mock logger (added by observability-dev)
+vi.mock("../observability/logger.js", () => ({
+  createChildLogger: vi.fn().mockReturnValue({
+    info: vi.fn(),
+    error: vi.fn(),
+    warn: vi.fn(),
+    debug: vi.fn(),
+  }),
+}));
+
 const { db } = await import("../db/index.js");
 const { enqueueFix } = await import("../queue/fix-queue.js");
 const { fix } = await import("../routes/fix.js");

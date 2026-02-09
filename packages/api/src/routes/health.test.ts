@@ -8,6 +8,11 @@ vi.mock("../db/index.js", () => ({
   },
 }));
 
+// Mock audit service (fire-and-forget, no-op in tests)
+vi.mock("../services/audit-service.js", () => ({
+  logAuditAction: vi.fn(),
+}));
+
 const { health } = await import("./health.js");
 
 const app = new Hono();

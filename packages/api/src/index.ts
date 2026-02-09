@@ -1,5 +1,4 @@
 import { Hono } from "hono";
-import { cors } from "hono/cors";
 import { serve } from "@hono/node-server";
 import type { Server } from "node:http";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
@@ -10,22 +9,50 @@ import { billing } from "./routes/billing.js";
 import { webhooks } from "./routes/webhooks.js";
 import { workers } from "./routes/workers.js";
 import { pool } from "./routes/pool.js";
+import { auth } from "./routes/auth.js";
 import { attachWebSocketServer } from "./ws/stream.js";
+import { requestIdMiddleware } from "./middleware/request-id.js";
+import { logger } from "./observability/logger.js";
+import { metricsMiddleware, metricsHandler } from "./observability/metrics.js";
+import { optionalAuth, requireAuth } from "./middleware/auth.js";
+import { corsMiddleware } from "./middleware/cors.js";
+import { securityHeaders } from "./middleware/security-headers.js";
+import { rateLimiter } from "./middleware/rate-limiter.js";
 
 const app = new Hono();
 
 // Middleware
-app.use("*", cors());
+app.use("*", requestIdMiddleware);
+app.use("*", securityHeaders());
+app.use("*", metricsMiddleware);
+app.use("*", corsMiddleware());
+app.use("*", optionalAuth);
+
+// Rate limiting on auth routes
+app.use("/api/v1/auth/login", rateLimiter({ windowMs: 60_000, maxRequests: 10 }));
+app.use("/api/v1/auth/register", rateLimiter({ windowMs: 60_000, maxRequests: 5 }));
+
+// Require auth on protected endpoints
+app.use("/api/v1/scan", async (c, next) => {
+  if (c.req.method === "POST") return requireAuth(c, next);
+  return next();
+});
+app.use("/api/v1/fix/*", requireAuth);
+app.use("/api/v1/billing/*", requireAuth);
 
 // Global error handler
 app.onError((err, c) => {
-  console.error("Unhandled error:", err);
+  logger.error({ err }, "Unhandled error");
   const statusCode = ("status" in err && typeof err.status === "number" ? err.status : 500) as ContentfulStatusCode;
   return c.json({ error: err.message, status: statusCode }, statusCode);
 });
 
+// Metrics endpoint
+app.get("/metrics", metricsHandler);
+
 // Mount routes
 app.route("/health", health);
+app.route("/api/v1/auth", auth);
 app.route("/api/v1/scan", scan);
 app.route("/api/v1/fix", fix);
 app.route("/api/v1/billing", billing);
@@ -37,7 +64,7 @@ app.route("/api/v1/pool", pool);
 const port = parseInt(process.env["PORT"] ?? "3001", 10);
 
 const server = serve({ fetch: app.fetch, port }, () => {
-  console.log(`ClawSecurity API listening on port ${port}`);
+  logger.info({ port }, "ClawSecurity API listening");
 });
 
 // Attach WebSocket server to the HTTP server for live scan streaming
@@ -48,7 +75,7 @@ if (process.env["ENABLE_WORKERS"] === "true") {
   import("./queue/temporal-bridge.js")
     .then(({ startBridgeWorkers }) => startBridgeWorkers())
     .catch((err) => {
-      console.error("Failed to start bridge workers:", err);
+      logger.error({ err }, "Failed to start bridge workers");
     });
 }
 

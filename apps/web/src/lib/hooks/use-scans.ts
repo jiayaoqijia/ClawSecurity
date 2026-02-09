@@ -3,7 +3,6 @@
 import { useState, useEffect, useCallback } from "react";
 import type { ScanResponse } from "@/lib/api";
 import { ApiError, API_BASE } from "@/lib/api";
-import { mockScans } from "@/lib/mock-data";
 
 interface UseScansReturn {
   scans: ScanResponse[];
@@ -37,16 +36,7 @@ export function useScans(): UseScansReturn {
       const message =
         err instanceof ApiError ? err.message : "Failed to fetch scans";
       setError(message);
-      // Fallback to mock data
-      setScans(
-        mockScans.map((s) => ({
-          id: s.id,
-          repoUrl: s.repoUrl,
-          status: s.status,
-          findingsCount: s.findingsCount,
-          createdAt: s.createdAt,
-        })),
-      );
+      setScans([]);
     } finally {
       setIsLoading(false);
     }

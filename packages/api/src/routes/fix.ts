@@ -2,6 +2,10 @@ import { Hono } from "hono";
 import type { FixPurchaseRequest } from "@clawsec/shared";
 import { createCheckoutSession } from "@clawsec/payment";
 import { getFixPreview, purchaseFix, getFixPatch } from "../services/fix-service.js";
+import { logAuditAction } from "../services/audit-service.js";
+import { createChildLogger } from "../observability/logger.js";
+
+const log = createChildLogger("fix");
 
 const fix = new Hono();
 
@@ -15,6 +19,16 @@ fix.post("/preview", async (c) => {
   if (!result) {
     return c.json({ error: "Fix not found for this finding", status: 404 }, 404);
   }
+
+  logAuditAction({
+    action: "fix.previewed",
+    resource: "fix",
+    resourceId: result.fixId,
+    details: { findingId: body.findingId },
+    ipAddress: c.req.header("x-forwarded-for")?.split(",")[0]?.trim() ?? c.req.header("x-real-ip") ?? null,
+    userAgent: c.req.header("user-agent") ?? null,
+  });
+
   return c.json(result);
 });
 
@@ -31,6 +45,16 @@ fix.post("/purchase", async (c) => {
   if (!result) {
     return c.json({ error: "Fix not found", status: 404 }, 404);
   }
+
+  logAuditAction({
+    action: "fix.purchased",
+    resource: "fix",
+    resourceId: body.fixId,
+    details: { paymentMethod: body.paymentMethod, paymentId: result.paymentId },
+    ipAddress: c.req.header("x-forwarded-for")?.split(",")[0]?.trim() ?? c.req.header("x-real-ip") ?? null,
+    userAgent: c.req.header("user-agent") ?? null,
+  });
+
   return c.json(result);
 });
 
@@ -59,7 +83,7 @@ fix.post("/checkout", async (c) => {
     }
     return c.json({ url: sessionUrl });
   } catch (err) {
-    console.error("Checkout session error:", err);
+    log.error({ err, fixId: body.fixId }, "Checkout session error");
     return c.json({ error: "Failed to create checkout session", status: 500 }, 500);
   }
 });
@@ -74,6 +98,14 @@ fix.get("/:id/patch", async (c) => {
     }
     return c.json({ error: result.error, status: 402 }, 402);
   }
+
+  logAuditAction({
+    action: "fix.downloaded",
+    resource: "fix",
+    resourceId: id,
+    ipAddress: c.req.header("x-forwarded-for")?.split(",")[0]?.trim() ?? c.req.header("x-real-ip") ?? null,
+    userAgent: c.req.header("user-agent") ?? null,
+  });
 
   return c.json({ patch: result.patch });
 });

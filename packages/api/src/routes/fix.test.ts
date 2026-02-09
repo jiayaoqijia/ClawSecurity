@@ -8,6 +8,21 @@ vi.mock("../services/fix-service.js", () => ({
   getFixPatch: vi.fn(),
 }));
 
+// Mock audit service (fire-and-forget, no-op in tests)
+vi.mock("../services/audit-service.js", () => ({
+  logAuditAction: vi.fn(),
+}));
+
+// Mock logger (added by observability-dev)
+vi.mock("../observability/logger.js", () => ({
+  createChildLogger: vi.fn().mockReturnValue({
+    info: vi.fn(),
+    error: vi.fn(),
+    warn: vi.fn(),
+    debug: vi.fn(),
+  }),
+}));
+
 const { getFixPreview, purchaseFix, getFixPatch } = await import(
   "../services/fix-service.js"
 );

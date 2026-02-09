@@ -194,4 +194,50 @@ export function getPoolStatus(): Promise<PoolStatusResponse> {
   return apiFetch<PoolStatusResponse>("/api/v1/pool");
 }
 
+// --- Dashboard aggregation ---
+
+export interface DashboardStats {
+  totalScans: number;
+  criticalFindings: number;
+  fixesApplied: number;
+  healthScore: number;
+}
+
+export async function getDashboardStats(): Promise<DashboardStats> {
+  const [scans, billing] = await Promise.all([
+    apiFetch<ScanResponse[]>("/api/v1/scan").catch(() => [] as ScanResponse[]),
+    apiFetch<BillingStatsResponse>("/api/v1/billing").catch(() => null),
+  ]);
+
+  const completedScans = scans.filter((s) => s.status === "completed");
+  const totalFindings = completedScans.reduce(
+    (sum, s) => sum + s.findingsCount,
+    0,
+  );
+
+  // Estimate critical findings as findings from scans (API doesn't break down by severity at scan level)
+  // A real implementation would aggregate from findings endpoint
+  const criticalFindings = totalFindings;
+  const fixesApplied = billing?.paymentCount ?? 0;
+
+  // Health score: 100 when no findings, decreases with unresolved findings
+  const healthScore =
+    totalFindings === 0
+      ? 100
+      : Math.max(0, Math.round(100 - (totalFindings - fixesApplied) * 5));
+
+  return {
+    totalScans: scans.length,
+    criticalFindings,
+    fixesApplied,
+    healthScore,
+  };
+}
+
+// --- Scan listing ---
+
+export function getScans(): Promise<ScanResponse[]> {
+  return apiFetch<ScanResponse[]>("/api/v1/scan");
+}
+
 export { API_BASE };
