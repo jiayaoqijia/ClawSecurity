@@ -32,7 +32,7 @@ Web Dashboard (Next.js)  -->  Queen API (Hono)  -->  Worker Pool (Claude Code)
 
 ## Current Status
 
-**Phases 1-5 complete.** All packages built, tested, and integrated end-to-end.
+**Phases 1-6 complete.** All packages built, tested, and integrated end-to-end.
 
 | Package | Purpose | Tests |
 |---------|---------|-------|
@@ -40,10 +40,10 @@ Web Dashboard (Next.js)  -->  Queen API (Hono)  -->  Worker Pool (Claude Code)
 | `@clawsec/scanner` | Semgrep, Trivy, osv-scanner + 12 custom rules | 66 |
 | `@clawsec/fixer` | Patch generation, verification, LOC pricing, redactor | 74 |
 | `@clawsec/payment` | Stripe Meters + USDC escrow on Base L2 | 38 |
-| `@clawsec/api` | Hono REST API + WebSocket + worker registry + pool management | 125 |
+| `@clawsec/api` | Hono REST API + auth + observability + security middleware | 229 |
 | `@clawsec/worker` | Temporal workflows + E2B sandbox + log streaming | 48 |
 | `@clawsec/cli` | `clawsec scan/fix/report` CLI commands | 23 |
-| **Total** | | **392** |
+| **Total** | | **496** |
 
 **Dashboard** (`apps/web`): Next.js 16 + shadcn/ui, dark-mode-first. Pages: Dashboard, Scans, Scan Detail, Fixes, Fix Preview (react-diff-viewer), Monitor (Xterm.js), Billing. API client with WebSocket streaming, OWASP radar chart, loading skeletons, error boundaries.
 
@@ -54,6 +54,12 @@ Web Dashboard (Next.js)  -->  Queen API (Hono)  -->  Worker Pool (Claude Code)
 **End-to-End Pipeline:** API → BullMQ → Temporal bridge → scan/fix workflows → results.
 
 **Smart Contracts** (`contracts/`): ClawEscrow.sol with Foundry tests.
+
+**Auth & Security** (`packages/api`): JWT + API key authentication, user registration/login, route protection middleware. Security headers (CSP, HSTS, X-Frame-Options), CORS hardening with ALLOWED_ORIGINS, rate limiting on auth routes, audit logging.
+
+**Observability** (`packages/api`): Pino structured logging (JSON in prod, pretty in dev), Prometheus metrics at GET /metrics (request counters, duration histograms, job/pool gauges), request-id middleware.
+
+**API Documentation** (`docs/`): OpenAPI 3.1 spec covering all 14+ endpoints.
 
 **Infrastructure:** Dockerfiles (API + worker), Docker Compose (5 services), GitHub Actions CI.
 
@@ -68,7 +74,9 @@ Web Dashboard (Next.js)  -->  Queen API (Hono)  -->  Worker Pool (Claude Code)
 | Sandbox | E2B / Firecracker microVMs |
 | Payment (fiat) | Stripe Meters API |
 | Payment (crypto) | USDC escrow on Base L2 (Foundry + Viem) |
-| Testing | Vitest (392 tests) |
+| Auth | JWT (jose) + API keys + bcryptjs |
+| Observability | Pino logging + Prometheus (prom-client) |
+| Testing | Vitest (496 tests) |
 | CLI | Commander.js (`clawsec` binary) |
 | CI/CD | GitHub Actions |
 | Containers | Docker + Docker Compose |
@@ -79,7 +87,7 @@ Web Dashboard (Next.js)  -->  Queen API (Hono)  -->  Worker Pool (Claude Code)
 clawsecurity/
 ├── apps/web/              # Next.js dashboard (8 pages, 14+ components)
 ├── packages/
-│   ├── api/               # Hono API server (routes, services, queue, Temporal bridge)
+│   ├── api/               # Hono API server (routes, auth, observability, middleware)
 │   ├── scanner/           # Scanner orchestrator (3 engines + 12 custom rules)
 │   ├── fixer/             # Remediation engine (patch, verify, price, redact)
 │   ├── payment/           # Stripe Meters + USDC escrow (Base L2)
@@ -87,6 +95,7 @@ clawsecurity/
 │   ├── cli/               # clawsec CLI (scan, fix, report)
 │   └── shared/            # DB schema, types, utilities
 ├── contracts/             # ClawEscrow.sol (Foundry + tests)
+├── docs/                  # OpenAPI spec, architecture docs
 ├── infra/                 # Dockerfiles, deployment configs
 ├── .github/workflows/     # CI pipeline
 ├── openclaw/              # OpenClaw submodule (reference)
@@ -99,7 +108,7 @@ clawsecurity/
 pnpm install
 pnpm dev        # API server (port 3001)
 pnpm dev:web    # Frontend (port 3000)
-pnpm test       # Run all 392 tests
+pnpm test       # Run all 496 tests
 pnpm check      # Type-check all packages
 ```
 

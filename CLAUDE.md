@@ -25,7 +25,7 @@
 - Runtime baseline: Node **22+**, pnpm **10+**
 - Install deps: `pnpm install`
 - Type-check/build: `pnpm build` (or `pnpm check` for type-check only)
-- Tests: `pnpm test` (vitest, 392 tests across 49 test files)
+- Tests: `pnpm test` (vitest, 496 tests across 56 test files)
 - CLI: `pnpm --filter @clawsec/cli` or `npx clawsec scan <path>`
 - Dev API: `pnpm dev` (port 3001)
 - Dev frontend: `pnpm dev:web` (port 3000)
@@ -45,7 +45,7 @@
 - Naming: match source names with `*.test.ts`; e2e in `*.e2e.test.ts`.
 - Run `pnpm test` before pushing when you touch logic.
 - Mock external dependencies (execa, Stripe SDK, Viem) using `vi.mock()`.
-- Current: 392 tests across shared (18), scanner (66), fixer (74), payment (38), api (125), worker (48), cli (23).
+- Current: 496 tests across shared (18), scanner (66), fixer (74), payment (38), api (229), worker (48), cli (23).
 
 ## Commit Rules
 
@@ -82,6 +82,9 @@
 - **Frontend:** Next.js 16 + shadcn/ui + Tailwind CSS v4, dark-mode-first
 - **UI Components:** react-diff-viewer-continued, Xterm.js, Recharts, Nivo
 - **Worker:** Temporal workflows + activities wrapping scanner/fixer (`packages/worker/`)
+- **Auth:** JWT (jose) + API key middleware, bcryptjs password hashing (`packages/api/src/middleware/auth.ts`)
+- **Observability:** Pino structured logging + Prometheus metrics (prom-client) (`packages/api/src/observability/`)
+- **Security:** CSP/HSTS/X-Frame-Options headers, rate limiting, audit logging (`packages/api/src/middleware/`)
 
 ## Phase Completion Status
 
@@ -90,3 +93,4 @@
 - Phase 3 (Remediation + Integration): Done -- end-to-end pipeline (BullMQ→Temporal bridge), CLI tool, 12 custom Semgrep rules, Docker/CI
 - Phase 4 (Payment + Frontend): Done -- Stripe Checkout, Wagmi/USDC wallet, billing dashboard, billing API, 345 tests
 - Phase 5 (Worker Pool + Sandbox): Done -- worker registry, pool management, E2B sandbox, live log streaming, monitor dashboard, 392 tests
+- Phase 6 (Production Readiness): Done -- JWT/API key auth, Pino logging, Prometheus metrics, security headers, CORS hardening, rate limiting, audit logging, OpenAPI spec, 496 tests
