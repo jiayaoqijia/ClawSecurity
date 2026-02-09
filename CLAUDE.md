@@ -1,0 +1,78 @@
+# Repository Guidelines
+
+- Repo: https://github.com/alt-research/clawsecurity
+- GitHub issues/comments/PR comments: use literal multiline strings or `-F - <<'EOF'` for real newlines; never embed "\\n".
+
+## Project Structure & Module Organization
+
+- Source code: `packages/` (monorepo with pnpm workspaces)
+  - `packages/api/` - Hono REST API server + WebSocket streaming
+  - `packages/scanner/` - Security scanner orchestrator (Semgrep, Bandit, Trivy, osv-scanner)
+  - `packages/fixer/` - Remediation engine (patch generation, verification, pricing)
+  - `packages/payment/` - Stripe Meters + USDC escrow on Base L2
+  - `packages/worker/` - Remote Claude Code worker runtime + Temporal workflows
+  - `packages/shared/` - Shared types and utilities
+- Frontend: `apps/web/` (Next.js 16 + shadcn/ui + Tailwind CSS v4)
+- Smart contracts: `contracts/` (Foundry + Solidity)
+- Reference submodule (read-only): `openclaw/`
+- Agent config: `.claude/`, `.agents/`
+- Docs: `docs/`, `DESIGN.md`
+
+## Build, Test, and Development Commands
+
+- Runtime baseline: Node **22+**
+- Install deps: `pnpm install`
+- Type-check/build: `pnpm build`
+- Lint/format: `pnpm check`
+- Tests: `pnpm test` (vitest)
+- Dev API: `pnpm dev`
+- Dev frontend: `pnpm dev:web`
+
+## Coding Style & Naming Conventions
+
+- Language: TypeScript (ESM). Prefer strict typing; avoid `any`.
+- Formatting/linting via Oxlint and Oxfmt; run `pnpm check` before commits.
+- Add brief code comments for tricky or non-obvious logic.
+- Keep files concise; aim for under ~500 LOC.
+- Naming: use **ClawSecurity** for product/app/docs headings; use `clawsec` for CLI command, package/binary, paths, and config keys.
+
+## Testing Guidelines
+
+- Framework: Vitest with V8 coverage thresholds (70% lines/branches/functions/statements).
+- Naming: match source names with `*.test.ts`; e2e in `*.e2e.test.ts`.
+- Run `pnpm test` before pushing when you touch logic.
+
+## Commit Rules
+
+- **Never add Co-Authored-By lines for Claude or any AI assistant in commits.** All commits are authored solely by the human committer.
+- Follow concise, action-oriented commit messages (e.g., `scanner: add semgrep integration`).
+- Group related changes; avoid bundling unrelated refactors.
+- Prefer **rebase** when commits are clean; **squash** when history is messy.
+- Lint/format churn: auto-resolve formatting-only diffs without asking.
+
+## Security & Configuration Tips
+
+- Never commit or publish real API keys, phone numbers, or live configuration values.
+- Use obviously fake placeholders in docs, tests, and examples.
+- Environment variables for secrets; use cloud secrets managers in production.
+
+## Agent-Specific Notes
+
+- Never edit `node_modules` or reference submodules (`openclaw/`).
+- Reference submodules are read-only; adapt code into `packages/` instead of modifying them.
+- When answering questions, respond with high-confidence answers only: verify in code; do not guess.
+- **Multi-agent safety:** do **not** create/apply/drop `git stash` entries unless explicitly requested.
+- **Multi-agent safety:** do **not** switch branches unless explicitly requested.
+- **Multi-agent safety:** scope commits to your own changes only.
+- **Multi-agent safety:** when you see unrecognized files, keep going; focus on your changes.
+
+## Key Architecture Decisions
+
+- See `DESIGN.md` for the full "Ant Colony" architecture and tech stack.
+- **API:** Hono (TypeScript) REST + WebSocket
+- **DB:** PostgreSQL (scans, findings, fixes, payments, workers)
+- **Queue:** BullMQ (ingestion) + Temporal (workflow orchestration)
+- **Sandbox:** E2B / Firecracker microVMs for isolated scan execution
+- **Payment:** Stripe Meters API (fiat) + USDC escrow on Base L2 (crypto)
+- **Frontend:** Next.js 16 + shadcn/ui + Tailwind CSS v4, dark-mode-first
+- **UI Components:** react-diff-viewer-continued, Xterm.js, Recharts, Nivo
