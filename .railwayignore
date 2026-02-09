@@ -1,0 +1,12 @@
+openclaw/
+apps/desktop/
+apps/web/
+contracts/
+docs/
+.github/
+.claude/
+.agents/
+*.test.ts
+*.test.tsx
+__tests__/
+__benchmarks__/
