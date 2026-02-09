@@ -15,6 +15,9 @@ export * from "./types/scanner.js";
 // Payment types
 export * from "./types/payment.js";
 
+// Desktop agent types
+export * from "./types/desktop.js";
+
 // Utilities
 export { generateId } from "./utils/id.js";
 export { countMeaningfulLoc } from "./utils/loc.js";

@@ -161,8 +161,8 @@ describe("scan routes", () => {
   describe("GET /api/v1/scan/:id/findings", () => {
     it("returns findings list", async () => {
       const mockFindings = [
-        { id: "f1", scanId: "scan-001", engine: null, ruleId: null, severity: "high", filePath: null, lineNumber: null, title: "XSS", description: null, owaspCategory: null, cweId: null, fixAvailable: null, estimatedLoc: null },
-        { id: "f2", scanId: "scan-001", engine: null, ruleId: null, severity: "medium", filePath: null, lineNumber: null, title: "SQLi", description: null, owaspCategory: null, cweId: null, fixAvailable: null, estimatedLoc: null },
+        { id: "f1", scanId: "scan-001", engine: null, ruleId: null, severity: "high", filePath: null, lineNumber: null, title: "XSS", description: null, owaspCategory: null, cweId: null, fixAvailable: null, estimatedLoc: null, source: "cloud", fingerprint: null },
+        { id: "f2", scanId: "scan-001", engine: null, ruleId: null, severity: "medium", filePath: null, lineNumber: null, title: "SQLi", description: null, owaspCategory: null, cweId: null, fixAvailable: null, estimatedLoc: null, source: "cloud", fingerprint: null },
       ];
       vi.mocked(getScanFindings).mockResolvedValue(mockFindings);
 

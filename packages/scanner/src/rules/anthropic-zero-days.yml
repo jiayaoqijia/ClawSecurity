@@ -1,0 +1,88 @@
+rules:
+  - id: clawsec-azd-001-incomplete-bounds-fix
+    languages: [c]
+    severity: ERROR
+    message: >-
+      strncpy used without bounds check on sibling/related functions operating on the
+      same buffer. The GhostScript CVE pattern showed that fixing one function with
+      strncpy while leaving sibling functions unchecked creates a false sense of
+      security. Ensure all functions that write to this buffer perform length validation.
+    patterns:
+      - pattern: |
+          strncpy($DST, $SRC, $LEN);
+          ...
+          strcat($DST, ...);
+      - pattern: |
+          strncpy($DST, $SRC, $LEN);
+          ...
+          strcpy($DST, ...);
+    metadata:
+      category: security
+      technology: [c]
+      source: anthropic-red-team-2026
+      reference: "Anthropic Red Team Disclosure 2026 - GhostScript incomplete bounds fix"
+      cwe:
+        - "CWE-120: Buffer Copy without Checking Size of Input ('Classic Buffer Overflow')"
+      owasp:
+        - "A06:2021 - Vulnerable and Outdated Components"
+      confidence: HIGH
+      impact: HIGH
+
+  - id: clawsec-azd-002-unsafe-strcat-chain
+    languages: [c]
+    severity: ERROR
+    message: >-
+      Multiple successive strcat calls without intermediate length validation detected.
+      The OpenSC CVE pattern demonstrated that chaining strcat calls on the same buffer
+      without checking remaining capacity leads to heap buffer overflows. Use snprintf
+      or track remaining buffer space between concatenations.
+    patterns:
+      - pattern: |
+          strcat($BUF, $A);
+          ...
+          strcat($BUF, $B);
+      - pattern: |
+          strncat($BUF, $A, ...);
+          ...
+          strcat($BUF, $B);
+    metadata:
+      category: security
+      technology: [c]
+      source: anthropic-red-team-2026
+      reference: "Anthropic Red Team Disclosure 2026 - OpenSC successive strcat overflow"
+      cwe:
+        - "CWE-787: Out-of-bounds Write"
+      owasp:
+        - "A06:2021 - Vulnerable and Outdated Components"
+      confidence: HIGH
+      impact: HIGH
+
+  - id: clawsec-azd-003-compression-size-assumption
+    languages: [c]
+    severity: WARNING
+    message: >-
+      malloc with input_size used for compression output buffer. The CGIF LZW CVE
+      pattern showed that allocating output buffers based on input size assumes
+      compression always reduces data, but LZW and similar algorithms can produce
+      output larger than input for certain payloads. Allocate worst-case size or
+      use dynamic reallocation with bounds checking.
+    patterns:
+      - pattern: |
+          $OUT = malloc($SIZE);
+          ...
+          $FUNC(..., $OUT, ...);
+      - pattern: |
+          $OUT = ($CAST)malloc($SIZE);
+          ...
+          $FUNC(..., $OUT, ...);
+    metadata:
+      category: security
+      technology: [c]
+      source: anthropic-red-team-2026
+      reference: "Anthropic Red Team Disclosure 2026 - CGIF LZW compression size assumption"
+      cwe:
+        - "CWE-131: Incorrect Calculation of Buffer Size"
+      owasp:
+        - "A06:2021 - Vulnerable and Outdated Components"
+      confidence: MEDIUM
+      impact: HIGH

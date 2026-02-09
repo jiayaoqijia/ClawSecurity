@@ -12,7 +12,9 @@ import { pool } from "./routes/pool.js";
 import { auth } from "./routes/auth.js";
 import { github } from "./routes/github.js";
 import { notifications } from "./routes/notifications.js";
+import { rules } from "./routes/rules.js";
 import { schedules } from "./routes/schedules.js";
+import { sync } from "./routes/sync.js";
 import { attachWebSocketServer } from "./ws/stream.js";
 import { requestIdMiddleware } from "./middleware/request-id.js";
 import { logger } from "./observability/logger.js";
@@ -43,6 +45,7 @@ app.use("/api/v1/scan", async (c, next) => {
 });
 app.use("/api/v1/fix/*", requireAuth);
 app.use("/api/v1/billing/*", requireAuth);
+app.use("/api/v1/sync/*", requireAuth);
 
 // Global error handler
 app.onError((err, c) => {
@@ -66,7 +69,9 @@ app.route("/api/v1/workers", workers);
 app.route("/api/v1/pool", pool);
 app.route("/api/v1/github", github);
 app.route("/api/v1/notifications", notifications);
+app.route("/api/v1/rules", rules);
 app.route("/api/v1/schedules", schedules);
+app.route("/api/v1/sync", sync);
 
 // Start server
 const port = parseInt(process.env["PORT"] ?? "3001", 10);

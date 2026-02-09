@@ -33,6 +33,8 @@ export const findings = pgTable("findings", {
   cweId: text("cwe_id"),
   fixAvailable: boolean("fix_available").default(false),
   estimatedLoc: integer("estimated_loc").default(0),
+  source: text("source").default("cloud"),
+  fingerprint: text("fingerprint"),
 });
 
 export const fixes = pgTable("fixes", {
@@ -143,5 +145,28 @@ export const notificationPreferences = pgTable("notification_preferences", {
   emailOnHighSeverity: boolean("email_on_high_severity").notNull().default(true),
   slackWebhookUrl: text("slack_webhook_url"),
   createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const agentActivityLog = pgTable("agent_activity_log", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: uuid("user_id")
+    .notNull()
+    .references(() => users.id),
+  timestamp: timestamp("timestamp").notNull().defaultNow(),
+  agentName: text("agent_name").notNull(),
+  pid: integer("pid").notNull(),
+  action: text("action").notNull(),
+  target: text("target").notNull(),
+  riskScore: integer("risk_score").notNull().default(0),
+  blocked: boolean("blocked").notNull().default(false),
+  syncedFromDesktop: boolean("synced_from_desktop").notNull().default(false),
+});
+
+export const ruleVersions = pgTable("rule_versions", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  ruleId: text("rule_id").notNull(),
+  version: integer("version").notNull().default(1),
+  content: text("content").notNull(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });

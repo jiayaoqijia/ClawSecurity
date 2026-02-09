@@ -11,7 +11,7 @@ const REQUIRED_RULE_FIELDS = ["id", "message", "severity", "languages"] as const
 const VALID_SEVERITIES = ["ERROR", "WARNING", "INFO"];
 
 function getYamlFiles(): string[] {
-  return readdirSync(RULES_DIR).filter((f) => f.endsWith(".yaml"));
+  return readdirSync(RULES_DIR).filter((f) => f.endsWith(".yaml") || f.endsWith(".yml"));
 }
 
 describe("Semgrep rule YAML files", () => {

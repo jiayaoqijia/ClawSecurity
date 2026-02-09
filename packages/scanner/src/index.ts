@@ -12,6 +12,10 @@ export { OsvScannerEngine } from "./engines/osv-scanner.js";
 export { scanTarget } from "./orchestrator.js";
 export type { OrchestratorOptions } from "./orchestrator.js";
 
+// Rule registry
+export { RuleRegistry } from "./rules/registry.js";
+export type { RuleDefinition, RuleSeverity } from "./rules/registry.js";
+
 // Worker
 export { startScanWorker } from "./worker.js";
 

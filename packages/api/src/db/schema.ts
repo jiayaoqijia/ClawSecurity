@@ -11,4 +11,6 @@ export {
   githubIntegrations,
   notificationPreferences,
   schedules,
+  agentActivityLog,
+  ruleVersions,
 } from "@clawsec/shared";
