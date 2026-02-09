@@ -68,7 +68,7 @@ describe("report command", () => {
     await program.parseAsync(["node", "clawsec", "report", "/tmp/test"]);
 
     expect(scanTarget).toHaveBeenCalledWith("/tmp/test", { engines: undefined });
-    const output = logSpy.mock.calls.map((c) => c[0]).join("\n");
+    const output = logSpy.mock.calls.map((c: unknown[]) => c[0]).join("\n");
     expect(output).toContain("# ClawSecurity Report");
     expect(output).toContain("XSS vulnerability");
     expect(output).toContain("**Engine:** semgrep");
@@ -91,7 +91,7 @@ describe("report command", () => {
       expect.stringContaining("# ClawSecurity Report"),
       "utf-8",
     );
-    const output = logSpy.mock.calls.map((c) => c[0]).join("\n");
+    const output = logSpy.mock.calls.map((c: unknown[]) => c[0]).join("\n");
     expect(output).toContain("Report written to");
   });
 
@@ -121,7 +121,7 @@ describe("report command", () => {
 
     await program.parseAsync(["node", "clawsec", "report", "/tmp/test"]);
 
-    const output = logSpy.mock.calls.map((c) => c[0]).join("\n");
+    const output = logSpy.mock.calls.map((c: unknown[]) => c[0]).join("\n");
     expect(output).toContain("## Summary");
     expect(output).toContain("| Critical | 2 |");
     expect(output).toContain("| High     | 3 |");
@@ -165,7 +165,7 @@ describe("report command", () => {
 
     await program.parseAsync(["node", "clawsec", "report", "/tmp/test"]);
 
-    const output = logSpy.mock.calls.map((c) => c[0]).join("\n");
+    const output = logSpy.mock.calls.map((c: unknown[]) => c[0]).join("\n");
     expect(output).toContain("## Critical Findings");
     expect(output).toContain("## Low Findings");
     expect(output).toContain("Critical bug");
@@ -197,7 +197,7 @@ describe("report command", () => {
 
     await program.parseAsync(["node", "clawsec", "report", "/tmp/test"]);
 
-    const output = logSpy.mock.calls.map((c) => c[0]).join("\n");
+    const output = logSpy.mock.calls.map((c: unknown[]) => c[0]).join("\n");
     expect(output).toContain("## OWASP Mapping");
     expect(output).toContain("A03:2021 Injection");
   });
@@ -227,7 +227,7 @@ describe("report command", () => {
 
     await program.parseAsync(["node", "clawsec", "report", "/tmp/test"]);
 
-    const output = logSpy.mock.calls.map((c) => c[0]).join("\n");
+    const output = logSpy.mock.calls.map((c: unknown[]) => c[0]).join("\n");
     expect(output).toContain("**CWE:** CWE-79");
   });
 
@@ -236,7 +236,7 @@ describe("report command", () => {
 
     await program.parseAsync(["node", "clawsec", "report", "/tmp/test"]);
 
-    const output = logSpy.mock.calls.map((c) => c[0]).join("\n");
+    const output = logSpy.mock.calls.map((c: unknown[]) => c[0]).join("\n");
     expect(output).toContain("# ClawSecurity Report");
     expect(output).toContain("| **Total**| **0** |");
   });

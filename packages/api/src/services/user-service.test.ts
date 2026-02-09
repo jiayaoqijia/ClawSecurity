@@ -264,7 +264,7 @@ describe("user-service", () => {
       const { listApiKeys } = await import("./user-service.js");
       const result = await listApiKeys("user-001");
       expect(result).toHaveLength(1);
-      expect(result[0].name).toBe("primary");
+      expect(result[0]!.name).toBe("primary");
       expect(result[0]).not.toHaveProperty("keyHash");
     });
 

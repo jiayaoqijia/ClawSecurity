@@ -66,7 +66,7 @@ describe("scan command", () => {
     expect(scanTarget).toHaveBeenCalledWith("/tmp/test", { engines: undefined });
 
     // Table headers should be printed
-    const output = logSpy.mock.calls.map((c) => c[0]).join("\n");
+    const output = logSpy.mock.calls.map((c: unknown[]) => c[0]).join("\n");
     expect(output).toContain("SEVERITY");
     expect(output).toContain("ENGINE");
     expect(output).toContain("LOCATION");
@@ -100,9 +100,9 @@ describe("scan command", () => {
     await program.parseAsync(["node", "clawsec", "scan", "/tmp/test", "--json"]);
 
     // JSON output should be parseable
-    const jsonCall = logSpy.mock.calls.find((c) => {
+    const jsonCall = logSpy.mock.calls.find((c: unknown[]) => {
       try {
-        JSON.parse(c[0]);
+        JSON.parse(String(c[0]));
         return true;
       } catch {
         return false;
@@ -110,7 +110,7 @@ describe("scan command", () => {
     });
 
     expect(jsonCall).toBeDefined();
-    const parsed = JSON.parse(jsonCall![0]);
+    const parsed = JSON.parse(String(jsonCall![0]));
     expect(parsed.scanId).toBe("scan-test");
     expect(parsed.findings).toHaveLength(1);
     expect(parsed.findings[0].severity).toBe("critical");
@@ -160,7 +160,7 @@ describe("scan command", () => {
       "critical",
     ]);
 
-    const output = logSpy.mock.calls.map((c) => c[0]).join("\n");
+    const output = logSpy.mock.calls.map((c: unknown[]) => c[0]).join("\n");
     expect(output).toContain("Critical issue");
     expect(output).not.toContain("Low issue");
   });
@@ -196,7 +196,7 @@ describe("scan command", () => {
       "critical",
     ]);
 
-    const output = logSpy.mock.calls.map((c) => c[0]).join("\n");
+    const output = logSpy.mock.calls.map((c: unknown[]) => c[0]).join("\n");
     expect(output).toContain("No findings.");
   });
 
@@ -262,7 +262,7 @@ describe("scan command", () => {
 
     await program.parseAsync(["node", "clawsec", "scan", "/tmp/test"]);
 
-    const output = logSpy.mock.calls.map((c) => c[0]).join("\n");
+    const output = logSpy.mock.calls.map((c: unknown[]) => c[0]).join("\n");
     expect(output).toContain("Found 10 findings");
     expect(output).toContain("1 critical");
     expect(output).toContain("2 high");

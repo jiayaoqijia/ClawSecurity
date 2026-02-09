@@ -49,7 +49,7 @@ describe("fix command", () => {
 
     expect(readFile).toHaveBeenCalled();
     expect(generatePatch).toHaveBeenCalled();
-    const output = logSpy.mock.calls.map((c) => c[0]).join("\n");
+    const output = logSpy.mock.calls.map((c: unknown[]) => c[0]).join("\n");
     expect(output).toContain("Confidence: medium");
     expect(output).toContain("Replace eval with JSON.parse");
   });
@@ -64,7 +64,7 @@ describe("fix command", () => {
 
     await program.parseAsync(["node", "clawsec", "fix", "src/app.ts", "--finding", "unknown-rule"]);
 
-    const output = logSpy.mock.calls.map((c) => c[0]).join("\n");
+    const output = logSpy.mock.calls.map((c: unknown[]) => c[0]).join("\n");
     expect(output).toContain("No automatic fix available for this rule.");
   });
 
@@ -92,7 +92,7 @@ describe("fix command", () => {
       expect.stringContaining("---"),
       "utf-8",
     );
-    const output = logSpy.mock.calls.map((c) => c[0]).join("\n");
+    const output = logSpy.mock.calls.map((c: unknown[]) => c[0]).join("\n");
     expect(output).toContain("Patch saved to");
   });
 

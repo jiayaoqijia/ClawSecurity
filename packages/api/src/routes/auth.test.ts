@@ -39,7 +39,7 @@ const {
   findById,
 } = await import("../services/user-service.js");
 
-const { signToken } = await import("../middleware/auth.js");
+const { signToken: _signToken } = await import("../middleware/auth.js");
 const { auth } = await import("./auth.js");
 
 function buildApp() {
@@ -289,7 +289,6 @@ describe("auth routes", () => {
       vi.mocked(findById).mockResolvedValue(mockUserRow as any);
 
       // Use the actual signToken to get a real token for this test
-      const { signToken: realSign } = await import("../middleware/auth.js");
       // Since signToken is mocked, we need to use jose directly
       const { SignJWT } = await import("jose");
       const secret = new TextEncoder().encode("clawsec-dev-secret-change-me");

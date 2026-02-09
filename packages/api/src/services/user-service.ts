@@ -68,8 +68,6 @@ export async function findById(id: string) {
 }
 
 export async function findByApiKey(rawKey: string) {
-  // Hash the incoming key to compare against stored hashes
-  const keyHash = await hash(rawKey, BCRYPT_ROUNDS);
   // We can't query by hash directly (bcrypt hashes differ each time),
   // so we fetch all non-expired keys and compare
   const rows = await db.select().from(apiKeys);
