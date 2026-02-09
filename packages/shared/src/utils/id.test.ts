@@ -31,4 +31,23 @@ describe("generateId", () => {
       expect(generateId()).toHaveLength(36);
     }
   });
+
+  it("returns a UUID v4 (version nibble is 4)", () => {
+    const id = generateId();
+    // UUID v4 format: xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx
+    expect(id[14]).toBe("4");
+  });
+
+  it("contains only valid hex characters and dashes", () => {
+    const id = generateId();
+    expect(id).toMatch(/^[0-9a-f-]+$/);
+  });
+
+  it("has dashes at positions 8, 13, 18, 23", () => {
+    const id = generateId();
+    expect(id[8]).toBe("-");
+    expect(id[13]).toBe("-");
+    expect(id[18]).toBe("-");
+    expect(id[23]).toBe("-");
+  });
 });

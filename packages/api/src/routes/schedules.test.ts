@@ -71,6 +71,69 @@ describe("schedule routes", () => {
       expect(body.cronExpression).toBe("0 0 * * *");
     });
 
+    it("creates a schedule with optional engines and enabled fields", async () => {
+      const app = buildApp();
+      const customRecord = {
+        ...scheduleRecord,
+        engines: ["semgrep"],
+        enabled: false,
+      };
+      vi.mocked(createSchedule).mockResolvedValue(customRecord);
+
+      const res = await app.request("/api/v1/schedules", {
+        method: "POST",
+        body: JSON.stringify({
+          repoUrl: "https://github.com/test/repo",
+          cronExpression: "0 0 * * *",
+          engines: ["semgrep"],
+          enabled: false,
+        }),
+        headers: { "Content-Type": "application/json" },
+      });
+
+      expect(res.status).toBe(201);
+      const body = await res.json();
+      expect(body.engines).toEqual(["semgrep"]);
+      expect(body.enabled).toBe(false);
+    });
+
+    it("accepts git@ style repoUrl", async () => {
+      const app = buildApp();
+      vi.mocked(createSchedule).mockResolvedValue({
+        ...scheduleRecord,
+        repoUrl: "git@github.com:test/repo.git",
+      });
+
+      const res = await app.request("/api/v1/schedules", {
+        method: "POST",
+        body: JSON.stringify({
+          repoUrl: "git@github.com:test/repo.git",
+          cronExpression: "0 0 * * *",
+        }),
+        headers: { "Content-Type": "application/json" },
+      });
+
+      expect(res.status).toBe(201);
+    });
+
+    it("passes userId from auth context to createSchedule", async () => {
+      const app = buildApp();
+      vi.mocked(createSchedule).mockResolvedValue(scheduleRecord);
+
+      await app.request("/api/v1/schedules", {
+        method: "POST",
+        body: JSON.stringify({
+          repoUrl: "https://github.com/test/repo",
+          cronExpression: "0 0 * * *",
+        }),
+        headers: { "Content-Type": "application/json" },
+      });
+
+      expect(vi.mocked(createSchedule)).toHaveBeenCalledWith(
+        expect.objectContaining({ userId: "user-001" }),
+      );
+    });
+
     it("rejects missing repoUrl", async () => {
       const app = buildApp();
       const res = await app.request("/api/v1/schedules", {
@@ -129,6 +192,22 @@ describe("schedule routes", () => {
       expect(body.error).toBe("Invalid cron expression");
     });
 
+    it("rejects cron expression with too few fields", async () => {
+      const app = buildApp();
+      const res = await app.request("/api/v1/schedules", {
+        method: "POST",
+        body: JSON.stringify({
+          repoUrl: "https://github.com/test/repo",
+          cronExpression: "0 0 *",
+        }),
+        headers: { "Content-Type": "application/json" },
+      });
+
+      expect(res.status).toBe(400);
+      const body = await res.json();
+      expect(body.error).toBe("Invalid cron expression");
+    });
+
     it("returns 401 without auth", async () => {
       const app = buildApp(null);
       const res = await app.request("/api/v1/schedules", {
@@ -156,6 +235,17 @@ describe("schedule routes", () => {
       expect(body).toHaveLength(1);
       expect(body[0].id).toBe("sched-001");
       expect(vi.mocked(listSchedules)).toHaveBeenCalledWith("user-001");
+    });
+
+    it("returns empty array when no schedules exist", async () => {
+      const app = buildApp();
+      vi.mocked(listSchedules).mockResolvedValue([]);
+
+      const res = await app.request("/api/v1/schedules");
+
+      expect(res.status).toBe(200);
+      const body = await res.json();
+      expect(body).toEqual([]);
     });
 
     it("returns 401 without auth", async () => {
@@ -226,6 +316,42 @@ describe("schedule routes", () => {
         engines: undefined,
         enabled: undefined,
       });
+    });
+
+    it("updates enabled field", async () => {
+      const app = buildApp();
+      vi.mocked(updateSchedule).mockResolvedValue({
+        ...scheduleRecord,
+        enabled: false,
+      });
+
+      const res = await app.request("/api/v1/schedules/sched-001", {
+        method: "PUT",
+        body: JSON.stringify({ enabled: false }),
+        headers: { "Content-Type": "application/json" },
+      });
+
+      expect(res.status).toBe(200);
+      const body = await res.json();
+      expect(body.enabled).toBe(false);
+    });
+
+    it("updates engines list", async () => {
+      const app = buildApp();
+      vi.mocked(updateSchedule).mockResolvedValue({
+        ...scheduleRecord,
+        engines: ["trivy"],
+      });
+
+      const res = await app.request("/api/v1/schedules/sched-001", {
+        method: "PUT",
+        body: JSON.stringify({ engines: ["trivy"] }),
+        headers: { "Content-Type": "application/json" },
+      });
+
+      expect(res.status).toBe(200);
+      const body = await res.json();
+      expect(body.engines).toEqual(["trivy"]);
     });
 
     it("returns 404 when not found", async () => {

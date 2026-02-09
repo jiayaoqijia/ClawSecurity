@@ -1,3 +1,9 @@
+import type {
+  GithubIntegration,
+  Schedule,
+  NotificationSettings,
+} from "@/lib/types";
+
 const API_BASE = process.env["NEXT_PUBLIC_API_URL"] ?? "http://localhost:3001";
 
 export class ApiError extends Error {
@@ -238,6 +244,77 @@ export async function getDashboardStats(): Promise<DashboardStats> {
 
 export function getScans(): Promise<ScanResponse[]> {
   return apiFetch<ScanResponse[]>("/api/v1/scan");
+}
+
+// --- GitHub integration endpoints ---
+
+export function getGithubIntegrations(): Promise<GithubIntegration[]> {
+  return apiFetch<GithubIntegration[]>("/api/v1/github/repos");
+}
+
+export function addGithubIntegration(
+  repoUrl: string,
+): Promise<GithubIntegration> {
+  return apiFetch<GithubIntegration>("/api/v1/github/repos", {
+    method: "POST",
+    body: JSON.stringify({ repoUrl }),
+  });
+}
+
+export function removeGithubIntegration(id: string): Promise<void> {
+  return apiFetch<void>(
+    `/api/v1/github/repos/${encodeURIComponent(id)}`,
+    { method: "DELETE" },
+  );
+}
+
+// --- Schedule endpoints ---
+
+export function listSchedules(): Promise<Schedule[]> {
+  return apiFetch<Schedule[]>("/api/v1/schedules");
+}
+
+export function createSchedule(data: {
+  repoUrl: string;
+  cronExpression: string;
+  engines?: string[];
+}): Promise<Schedule> {
+  return apiFetch<Schedule>("/api/v1/schedules", {
+    method: "POST",
+    body: JSON.stringify(data),
+  });
+}
+
+export function updateSchedule(
+  id: string,
+  data: Partial<{ cronExpression: string; engines: string[]; enabled: boolean }>,
+): Promise<Schedule> {
+  return apiFetch<Schedule>(
+    `/api/v1/schedules/${encodeURIComponent(id)}`,
+    { method: "PUT", body: JSON.stringify(data) },
+  );
+}
+
+export function deleteSchedule(id: string): Promise<void> {
+  return apiFetch<void>(
+    `/api/v1/schedules/${encodeURIComponent(id)}`,
+    { method: "DELETE" },
+  );
+}
+
+// --- Notification endpoints ---
+
+export function getNotificationSettings(): Promise<NotificationSettings> {
+  return apiFetch<NotificationSettings>("/api/v1/notifications/settings");
+}
+
+export function updateNotificationSettings(
+  data: Partial<NotificationSettings>,
+): Promise<NotificationSettings> {
+  return apiFetch<NotificationSettings>("/api/v1/notifications/settings", {
+    method: "PUT",
+    body: JSON.stringify(data),
+  });
 }
 
 export { API_BASE };

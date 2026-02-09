@@ -8,6 +8,9 @@ import {
   Wrench,
   Activity,
   CreditCard,
+  GitBranch,
+  CalendarClock,
+  Settings,
   Shield,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -18,6 +21,9 @@ const navItems = [
   { href: "/fixes", label: "Fixes", icon: Wrench },
   { href: "/monitor", label: "Monitor", icon: Activity },
   { href: "/billing", label: "Billing", icon: CreditCard },
+  { href: "/integrations", label: "Integrations", icon: GitBranch },
+  { href: "/schedules", label: "Schedules", icon: CalendarClock },
+  { href: "/settings", label: "Settings", icon: Settings },
 ];
 
 export function Sidebar() {

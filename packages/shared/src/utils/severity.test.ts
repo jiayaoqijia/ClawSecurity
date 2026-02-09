@@ -30,4 +30,26 @@ describe("compareSeverity", () => {
     const sorted = [...levels].sort((a, b) => compareSeverity(b, a));
     expect(sorted).toEqual(["critical", "high", "medium", "low"]);
   });
+
+  it("sorts ascending (least severe first)", () => {
+    const levels = ["high", "low", "critical", "medium"] as const;
+    const sorted = [...levels].sort((a, b) => compareSeverity(a, b));
+    expect(sorted).toEqual(["low", "medium", "high", "critical"]);
+  });
+
+  it("handles all pairwise combinations", () => {
+    const levels = ["critical", "high", "medium", "low"] as const;
+    for (const a of levels) {
+      for (const b of levels) {
+        const result = compareSeverity(a, b);
+        if (a === b) {
+          expect(result).toBe(0);
+        } else if (SEVERITY_ORDER[a] > SEVERITY_ORDER[b]) {
+          expect(result).toBeGreaterThan(0);
+        } else {
+          expect(result).toBeLessThan(0);
+        }
+      }
+    }
+  });
 });

@@ -33,3 +33,28 @@ export interface Fix {
   oldCode: string;
   newCode: string;
 }
+
+export interface GithubIntegration {
+  id: string;
+  repoUrl: string;
+  webhookSecret?: string;
+  enabled: boolean;
+  createdAt: string;
+}
+
+export interface Schedule {
+  id: string;
+  repoUrl: string;
+  cronExpression: string;
+  engines: string[];
+  enabled: boolean;
+  lastRunAt: string | null;
+  nextRunAt: string | null;
+  createdAt: string;
+}
+
+export interface NotificationSettings {
+  emailOnScanComplete: boolean;
+  emailOnHighSeverity: boolean;
+  slackWebhookUrl: string | null;
+}

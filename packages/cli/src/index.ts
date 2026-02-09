@@ -4,6 +4,9 @@ import { Command } from "commander";
 import { registerScanCommand } from "./commands/scan.js";
 import { registerFixCommand } from "./commands/fix.js";
 import { registerReportCommand } from "./commands/report.js";
+import { registerScheduleCommand } from "./commands/schedule.js";
+import { registerIntegrationCommand } from "./commands/integration.js";
+import { registerSettingsCommand } from "./commands/settings.js";
 
 const program = new Command();
 
@@ -15,5 +18,8 @@ program
 registerScanCommand(program);
 registerFixCommand(program);
 registerReportCommand(program);
+registerScheduleCommand(program);
+registerIntegrationCommand(program);
+registerSettingsCommand(program);
 
 program.parse();

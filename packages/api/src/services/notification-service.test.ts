@@ -153,5 +153,56 @@ describe("notification-service", () => {
       expect(call.text).toContain("high");
       expect(call.text).toContain("src/views/page.tsx");
     });
+
+    it("uppercases severity in subject line", async () => {
+      const consoleSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+
+      await sendHighSeverityAlert("user@example.com", {
+        id: "f-001",
+        title: "Path Traversal",
+        severity: "critical",
+        filePath: "src/fs.ts",
+      });
+
+      expect(consoleSpy).toHaveBeenCalledWith(
+        expect.stringContaining("CRITICAL severity"),
+      );
+
+      consoleSpy.mockRestore();
+    });
+  });
+
+  describe("sendEmail (internal)", () => {
+    it("uses port 465 as secure", async () => {
+      const { createTransport } = await import("nodemailer");
+
+      process.env["SMTP_HOST"] = "smtp.example.com";
+      process.env["SMTP_PORT"] = "465";
+      process.env["SMTP_USER"] = "user";
+      process.env["SMTP_PASS"] = "pass";
+      process.env["SMTP_FROM"] = "noreply@clawsec.dev";
+
+      await sendScanComplete("user@example.com", "scan-001", 0, "Clean");
+
+      expect(createTransport).toHaveBeenCalledWith(
+        expect.objectContaining({ secure: true }),
+      );
+    });
+
+    it("uses port 587 as non-secure", async () => {
+      const { createTransport } = await import("nodemailer");
+
+      process.env["SMTP_HOST"] = "smtp.example.com";
+      process.env["SMTP_PORT"] = "587";
+      process.env["SMTP_USER"] = "user";
+      process.env["SMTP_PASS"] = "pass";
+      process.env["SMTP_FROM"] = "noreply@clawsec.dev";
+
+      await sendScanComplete("user@example.com", "scan-001", 0, "Clean");
+
+      expect(createTransport).toHaveBeenCalledWith(
+        expect.objectContaining({ secure: false }),
+      );
+    });
   });
 });

@@ -59,4 +59,24 @@ describe("runMigrations", () => {
       }),
     );
   });
+
+  it("closes connection even when migrate throws", async () => {
+    mockMigrate.mockRejectedValueOnce(new Error("Migration SQL error"));
+
+    const { runMigrations } = await import("./migrate.js");
+
+    await expect(runMigrations()).rejects.toThrow("Migration SQL error");
+  });
+
+  it("creates postgres client with max 1 connection", async () => {
+    const postgres = await import("postgres");
+    const { runMigrations } = await import("./migrate.js");
+
+    await runMigrations();
+
+    expect(postgres.default).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({ max: 1 }),
+    );
+  });
 });

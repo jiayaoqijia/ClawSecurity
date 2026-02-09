@@ -149,6 +149,44 @@ describe("notification routes", () => {
       expect(body.emailOnHighSeverity).toBe(true);
     });
 
+    it("creates preferences with all fields specified", async () => {
+      const app = buildApp("user-456");
+
+      const selectChain = {
+        from: vi.fn().mockReturnThis(),
+        where: vi.fn().mockResolvedValue([]),
+      };
+      vi.mocked(db.select).mockReturnValue(selectChain as never);
+
+      const insertChain = {
+        values: vi.fn().mockReturnThis(),
+        returning: vi.fn().mockResolvedValue([
+          {
+            emailOnScanComplete: false,
+            emailOnHighSeverity: false,
+            slackWebhookUrl: "https://hooks.slack.com/new",
+          },
+        ]),
+      };
+      vi.mocked(db.insert).mockReturnValue(insertChain as never);
+
+      const res = await app.request("/api/v1/notifications/settings", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          emailOnScanComplete: false,
+          emailOnHighSeverity: false,
+          slackWebhookUrl: "https://hooks.slack.com/new",
+        }),
+      });
+
+      expect(res.status).toBe(200);
+      const body = await res.json();
+      expect(body.emailOnScanComplete).toBe(false);
+      expect(body.emailOnHighSeverity).toBe(false);
+      expect(body.slackWebhookUrl).toBe("https://hooks.slack.com/new");
+    });
+
     it("updates existing preferences", async () => {
       const app = buildApp("user-789");
 
@@ -194,6 +232,46 @@ describe("notification routes", () => {
       expect(body.slackWebhookUrl).toBe("https://hooks.slack.com/new");
     });
 
+    it("preserves existing values when partial update is sent", async () => {
+      const app = buildApp("user-789");
+
+      const selectChain = {
+        from: vi.fn().mockReturnThis(),
+        where: vi.fn().mockResolvedValue([
+          {
+            emailOnScanComplete: false,
+            emailOnHighSeverity: true,
+            slackWebhookUrl: "https://hooks.slack.com/existing",
+          },
+        ]),
+      };
+      vi.mocked(db.select).mockReturnValue(selectChain as never);
+
+      const updateChain = {
+        set: vi.fn().mockReturnThis(),
+        where: vi.fn().mockReturnThis(),
+        returning: vi.fn().mockResolvedValue([
+          {
+            emailOnScanComplete: false,
+            emailOnHighSeverity: false,
+            slackWebhookUrl: "https://hooks.slack.com/existing",
+          },
+        ]),
+      };
+      vi.mocked(db.update).mockReturnValue(updateChain as never);
+
+      const res = await app.request("/api/v1/notifications/settings", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ emailOnHighSeverity: false }),
+      });
+
+      expect(res.status).toBe(200);
+      const body = await res.json();
+      expect(body.emailOnScanComplete).toBe(false);
+      expect(body.slackWebhookUrl).toBe("https://hooks.slack.com/existing");
+    });
+
     it("rejects invalid emailOnScanComplete type", async () => {
       const app = buildApp("user-123");
 
@@ -220,6 +298,20 @@ describe("notification routes", () => {
       expect(res.status).toBe(400);
       const body = await res.json();
       expect(body.error).toBe("emailOnHighSeverity must be a boolean");
+    });
+
+    it("rejects emailOnScanComplete as number 0", async () => {
+      const app = buildApp("user-123");
+
+      const res = await app.request("/api/v1/notifications/settings", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ emailOnScanComplete: 0 }),
+      });
+
+      expect(res.status).toBe(400);
+      const body = await res.json();
+      expect(body.error).toBe("emailOnScanComplete must be a boolean");
     });
 
     it("allows setting slackWebhookUrl to null", async () => {

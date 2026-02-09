@@ -98,4 +98,50 @@ describe("countMeaningfulLoc", () => {
 
     expect(countMeaningfulLoc(diff)).toBe(0);
   });
+
+  it("counts single added code line", () => {
+    const diff = `--- a/file.ts
++++ b/file.ts
+@@ -1,2 +1,3 @@
+ const x = 1;
++const y = x + 1;
+ const z = 3;`;
+
+    expect(countMeaningfulLoc(diff)).toBe(1);
+  });
+
+  it("does not count +++ header as added line", () => {
+    const diff = `--- a/file.ts
++++ b/file.ts
+@@ -1,2 +1,2 @@
+ const x = 1;
+ const z = 3;`;
+
+    expect(countMeaningfulLoc(diff)).toBe(0);
+  });
+
+  it("handles whitespace-only added lines", () => {
+    const diff = `--- a/file.ts
++++ b/file.ts
+@@ -1,2 +1,4 @@
+ const x = 1;
++
++\t
+ const z = 3;`;
+
+    expect(countMeaningfulLoc(diff)).toBe(0);
+  });
+
+  it("counts lines with code after comments on different lines", () => {
+    const diff = `--- a/file.ts
++++ b/file.ts
+@@ -1,2 +1,5 @@
+ const x = 1;
++// comment
++const y = sanitize(x);
++return y;
+ const z = 3;`;
+
+    expect(countMeaningfulLoc(diff)).toBe(2);
+  });
 });
