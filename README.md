@@ -32,20 +32,22 @@ Web Dashboard (Next.js)  -->  Queen API (Hono)  -->  Worker Pool (Claude Code)
 
 ## Current Status
 
-**Phases 1-3 complete.** All packages built, tested, and integrated end-to-end.
+**Phases 1-4 complete.** All packages built, tested, and integrated end-to-end.
 
 | Package | Purpose | Tests |
 |---------|---------|-------|
 | `@clawsec/shared` | DB schema (Drizzle), types, utilities | 18 |
 | `@clawsec/scanner` | Semgrep, Trivy, osv-scanner + 12 custom rules | 66 |
-| `@clawsec/fixer` | Patch generation, verification, LOC pricing, redactor | 47 |
-| `@clawsec/payment` | Stripe Meters + USDC escrow on Base L2 | 18 |
-| `@clawsec/api` | Hono REST API + WebSocket + Temporal bridge | 58 |
-| `@clawsec/worker` | Temporal scan/fix workflows + activities | 5 |
-| `@clawsec/cli` | `clawsec scan/fix/report` CLI commands | 9 |
-| **Total** | | **221** |
+| `@clawsec/fixer` | Patch generation, verification, LOC pricing, redactor | 74 |
+| `@clawsec/payment` | Stripe Meters + USDC escrow on Base L2 | 38 |
+| `@clawsec/api` | Hono REST API + WebSocket + Temporal bridge + billing | 96 |
+| `@clawsec/worker` | Temporal scan/fix workflows + activities | 30 |
+| `@clawsec/cli` | `clawsec scan/fix/report` CLI commands | 23 |
+| **Total** | | **345** |
 
 **Dashboard** (`apps/web`): Next.js 16 + shadcn/ui, dark-mode-first. Pages: Dashboard, Scans, Scan Detail, Fixes, Fix Preview (react-diff-viewer), Monitor (Xterm.js), Billing. API client with WebSocket streaming, OWASP radar chart, loading skeletons, error boundaries.
+
+**Payment** (`apps/web`): Stripe Checkout flow with success/cancel pages. Wagmi/Viem wallet connection for USDC on Base L2 with approve + deposit escrow flow. Billing dashboard with stats, payment history, method filters, CSV export.
 
 **End-to-End Pipeline:** API → BullMQ → Temporal bridge → scan/fix workflows → results.
 
@@ -64,7 +66,7 @@ Web Dashboard (Next.js)  -->  Queen API (Hono)  -->  Worker Pool (Claude Code)
 | Sandbox | E2B / Firecracker microVMs |
 | Payment (fiat) | Stripe Meters API |
 | Payment (crypto) | USDC escrow on Base L2 (Foundry + Viem) |
-| Testing | Vitest (221 tests) |
+| Testing | Vitest (345 tests) |
 | CLI | Commander.js (`clawsec` binary) |
 | CI/CD | GitHub Actions |
 | Containers | Docker + Docker Compose |
@@ -95,7 +97,7 @@ clawsecurity/
 pnpm install
 pnpm dev        # API server (port 3001)
 pnpm dev:web    # Frontend (port 3000)
-pnpm test       # Run all 221 tests
+pnpm test       # Run all 345 tests
 pnpm check      # Type-check all packages
 ```
 

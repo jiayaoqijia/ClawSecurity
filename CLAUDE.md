@@ -6,7 +6,7 @@
 ## Project Structure & Module Organization
 
 - Source code: `packages/` (monorepo with pnpm workspaces)
-  - `packages/api/` - Hono REST API server + WebSocket + Temporal bridge
+  - `packages/api/` - Hono REST API server + WebSocket + Temporal bridge + billing + webhooks
   - `packages/scanner/` - Security scanner orchestrator (Semgrep, Trivy, osv-scanner) + 12 custom rules
   - `packages/fixer/` - Remediation engine (patch generation, verification, pricing)
   - `packages/payment/` - Stripe Meters + USDC escrow on Base L2
@@ -25,7 +25,7 @@
 - Runtime baseline: Node **22+**, pnpm **10+**
 - Install deps: `pnpm install`
 - Type-check/build: `pnpm build` (or `pnpm check` for type-check only)
-- Tests: `pnpm test` (vitest, 221 tests across 29 test files)
+- Tests: `pnpm test` (vitest, 345 tests across 42 test files)
 - CLI: `pnpm --filter @clawsec/cli` or `npx clawsec scan <path>`
 - Dev API: `pnpm dev` (port 3001)
 - Dev frontend: `pnpm dev:web` (port 3000)
@@ -45,7 +45,7 @@
 - Naming: match source names with `*.test.ts`; e2e in `*.e2e.test.ts`.
 - Run `pnpm test` before pushing when you touch logic.
 - Mock external dependencies (execa, Stripe SDK, Viem) using `vi.mock()`.
-- Current: 221 tests across shared (18), scanner (66), fixer (47), payment (18), api (58), worker (5), cli (9).
+- Current: 345 tests across shared (18), scanner (66), fixer (74), payment (38), api (96), worker (30), cli (23).
 
 ## Commit Rules
 
@@ -87,5 +87,5 @@
 
 - Phase 1 (Foundation): Done -- monorepo, all packages, DB schema, API routes, scanner engines, fixer, payment, dashboard
 - Phase 2 (Dashboard + Polish): Done -- API client, WebSocket hooks, diff viewer, xterm terminal, Nivo charts, review fixes, 150 tests, Temporal worker
-- Phase 3 (Remediation + Integration): Done -- end-to-end pipeline (BullMQ→Temporal bridge), CLI tool, 12 custom Semgrep rules, Docker/CI, 221 tests
-- Phase 4 (Payment + Frontend): In progress
+- Phase 3 (Remediation + Integration): Done -- end-to-end pipeline (BullMQ→Temporal bridge), CLI tool, 12 custom Semgrep rules, Docker/CI
+- Phase 4 (Payment + Frontend): Done -- Stripe Checkout, Wagmi/USDC wallet, billing dashboard, billing API, 345 tests
