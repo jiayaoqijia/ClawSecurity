@@ -52,4 +52,25 @@ describe("fix-queue", () => {
       enqueueFix("fix-fail", "finding-fail", "scan-fail"),
     ).rejects.toThrow("Queue full");
   });
+
+  it("enqueueFix includes findingId in data payload", async () => {
+    await enqueueFix("fix-find", "finding-xyz", "scan-xyz");
+
+    const callArgs = addMock.mock.calls[0]!;
+    expect(callArgs[1].findingId).toBe("finding-xyz");
+  });
+
+  it("enqueueFix includes scanId in data payload", async () => {
+    await enqueueFix("fix-scan", "finding-abc", "scan-abc");
+
+    const callArgs = addMock.mock.calls[0]!;
+    expect(callArgs[1].scanId).toBe("scan-abc");
+  });
+
+  it("enqueueFix uses 'fix' as the job name", async () => {
+    await enqueueFix("fix-name", "finding-001", "scan-001");
+
+    const callArgs = addMock.mock.calls[0]!;
+    expect(callArgs[0]).toBe("fix");
+  });
 });

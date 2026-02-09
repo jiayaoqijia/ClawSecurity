@@ -132,4 +132,34 @@ describe("reportUsage", () => {
       "Invalid customer",
     );
   });
+
+  it("reports large locCount values correctly", async () => {
+    mockMeterEventsCreate.mockResolvedValue({ id: "evt_large" });
+
+    await reportUsage("cus_large", 999999);
+
+    expect(mockMeterEventsCreate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        payload: expect.objectContaining({ value: "999999" }),
+      }),
+    );
+  });
+
+  it("always uses lines_of_code_fixed as event_name", async () => {
+    mockMeterEventsCreate.mockResolvedValue({ id: "evt_name" });
+
+    await reportUsage("cus_test", 1);
+
+    const callArgs = mockMeterEventsCreate.mock.calls[0]![0];
+    expect(callArgs.event_name).toBe("lines_of_code_fixed");
+  });
+
+  it("includes stripe_customer_id in payload", async () => {
+    mockMeterEventsCreate.mockResolvedValue({ id: "evt_cid" });
+
+    await reportUsage("cus_myid", 5);
+
+    const callArgs = mockMeterEventsCreate.mock.calls[0]![0];
+    expect(callArgs.payload.stripe_customer_id).toBe("cus_myid");
+  });
 });

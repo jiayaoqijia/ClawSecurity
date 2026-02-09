@@ -114,4 +114,72 @@ describe("rateLimiter middleware", () => {
     expect(res.headers.get("X-RateLimit-Limit")).toBe("50");
     expect(res.headers.get("X-RateLimit-Remaining")).toBe("49");
   });
+
+  it("returns Retry-After header when rate limit exceeded", async () => {
+    const app = buildApp({ maxRequests: 1, windowMs: 30_000 });
+
+    await app.request("/test");
+    const res = await app.request("/test");
+
+    expect(res.status).toBe(429);
+    const retryAfter = parseInt(res.headers.get("Retry-After") ?? "0", 10);
+    expect(retryAfter).toBeGreaterThan(0);
+    expect(retryAfter).toBeLessThanOrEqual(30);
+  });
+
+  it("returns retryAfter in the JSON body on 429", async () => {
+    const app = buildApp({ maxRequests: 1, windowMs: 10_000 });
+
+    await app.request("/test");
+    const res = await app.request("/test");
+
+    expect(res.status).toBe(429);
+    const body = await res.json();
+    expect(body.retryAfter).toBeDefined();
+    expect(typeof body.retryAfter).toBe("number");
+  });
+
+  it("shows remaining count decreasing with each request", async () => {
+    const app = buildApp({ maxRequests: 5, windowMs: 60_000 });
+
+    const res1 = await app.request("/test");
+    expect(res1.headers.get("X-RateLimit-Remaining")).toBe("4");
+
+    const res2 = await app.request("/test");
+    expect(res2.headers.get("X-RateLimit-Remaining")).toBe("3");
+
+    const res3 = await app.request("/test");
+    expect(res3.headers.get("X-RateLimit-Remaining")).toBe("2");
+  });
+
+  it("uses x-real-ip as fallback when x-forwarded-for is absent", async () => {
+    const app = buildApp({ maxRequests: 1, windowMs: 60_000 });
+
+    const res1 = await app.request("/test", {
+      headers: { "x-real-ip": "10.0.0.1" },
+    });
+    expect(res1.status).toBe(200);
+
+    const res2 = await app.request("/test", {
+      headers: { "x-real-ip": "10.0.0.1" },
+    });
+    expect(res2.status).toBe(429);
+
+    // Different real IP is not rate limited
+    const res3 = await app.request("/test", {
+      headers: { "x-real-ip": "10.0.0.2" },
+    });
+    expect(res3.status).toBe(200);
+  });
+
+  it("continues to return 429 for all subsequent requests over limit", async () => {
+    const app = buildApp({ maxRequests: 1, windowMs: 60_000 });
+
+    await app.request("/test");
+
+    for (let i = 0; i < 5; i++) {
+      const res = await app.request("/test");
+      expect(res.status).toBe(429);
+    }
+  });
 });

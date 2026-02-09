@@ -244,5 +244,110 @@ describe("auth middleware", () => {
       });
       expect(res.status).toBe(401);
     });
+
+    it("returns 401 for Bearer with empty token string", async () => {
+      const app = new Hono();
+      app.use("*", requireAuth);
+      app.get("/test", (c) => c.json({ ok: true }));
+
+      const res = await app.request("/test", {
+        headers: { Authorization: "Bearer " },
+      });
+      expect(res.status).toBe(401);
+    });
+
+    it("returns 401 for malformed JWT (too many segments)", async () => {
+      const app = new Hono();
+      app.use("*", requireAuth);
+      app.get("/test", (c) => c.json({ ok: true }));
+
+      const res = await app.request("/test", {
+        headers: { Authorization: "Bearer a.b.c.d.e" },
+      });
+      expect(res.status).toBe(401);
+      const body = await res.json();
+      expect(body.error).toBe("Invalid or expired credentials");
+    });
+
+    it("returns 401 for unknown authorization scheme", async () => {
+      const app = new Hono();
+      app.use("*", requireAuth);
+      app.get("/test", (c) => c.json({ ok: true }));
+
+      const res = await app.request("/test", {
+        headers: { Authorization: "Digest abc123" },
+      });
+      expect(res.status).toBe(401);
+    });
+
+    it("returns 401 for Basic auth scheme (not supported)", async () => {
+      const app = new Hono();
+      app.use("*", requireAuth);
+      app.get("/test", (c) => c.json({ ok: true }));
+
+      const res = await app.request("/test", {
+        headers: { Authorization: "Basic dXNlcjpwYXNz" },
+      });
+      expect(res.status).toBe(401);
+    });
+  });
+
+  describe("signToken / verifyToken (extended)", () => {
+    it("signs a token that contains the correct subject claim", async () => {
+      const token = await signToken("user-special");
+      const userId = await verifyToken(token);
+      expect(userId).toBe("user-special");
+    });
+
+    it("returns null for a completely random string", async () => {
+      const result = await verifyToken("this-is-not-a-jwt");
+      expect(result).toBeNull();
+    });
+
+    it("returns null for a token with tampered payload", async () => {
+      const token = await signToken("user-001");
+      const parts = token.split(".");
+      // Tamper the payload
+      parts[1] = Buffer.from('{"sub":"hacker","iat":0}').toString("base64url");
+      const tampered = parts.join(".");
+      const result = await verifyToken(tampered);
+      expect(result).toBeNull();
+    });
+  });
+
+  describe("optionalAuth (extended)", () => {
+    it("sets user to null for empty Bearer token", async () => {
+      const app = new Hono();
+      app.use("*", optionalAuth);
+      app.get("/test", (c) => {
+        const user = c.get("user");
+        return c.json({ user });
+      });
+
+      const res = await app.request("/test", {
+        headers: { Authorization: "Bearer " },
+      });
+      expect(res.status).toBe(200);
+      const body = await res.json();
+      expect(body.user).toBeNull();
+    });
+
+    it("sets user to null for ApiKey that resolves to null", async () => {
+      vi.mocked(findByApiKey).mockResolvedValue(null);
+
+      const app = new Hono();
+      app.use("*", optionalAuth);
+      app.get("/test", (c) => {
+        const user = c.get("user");
+        return c.json({ user });
+      });
+
+      const res = await app.request("/test", {
+        headers: { Authorization: "ApiKey nonexistent-key" },
+      });
+      expect(res.status).toBe(200);
+      const body = await res.json();
+      expect(body.user).toBeNull();
+    });
   });
 });

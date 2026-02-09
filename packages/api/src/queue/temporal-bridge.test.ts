@@ -9,6 +9,10 @@ vi.mock("./connection.js", () => ({
   createRedisConnection: vi.fn(() => ({})),
 }));
 
+vi.mock("../services/pool-manager.js", () => ({
+  getQueueDepth: vi.fn().mockResolvedValue(0),
+}));
+
 // Mock BullMQ Worker as a class to capture processor functions
 const workerInstances: Array<{
   queue: string;
@@ -96,6 +100,64 @@ describe("temporal-bridge", () => {
     });
   });
 
+  describe("createScanBridgeWorker (extended)", () => {
+    it("propagates startScanWorkflow errors to the job processor", async () => {
+      vi.mocked(startScanWorkflow).mockRejectedValue(
+        new Error("Temporal unavailable"),
+      );
+
+      createScanBridgeWorker();
+      const worker = workerInstances[0]!;
+
+      await expect(
+        worker.processor({
+          data: { scanId: "s-fail", repoUrl: "https://github.com/test/repo" },
+        }),
+      ).rejects.toThrow("Temporal unavailable");
+    });
+
+    it("returns workflowId in result object", async () => {
+      vi.mocked(startScanWorkflow).mockResolvedValue("wf-abc");
+
+      createScanBridgeWorker();
+      const worker = workerInstances[0]!;
+      const result = await worker.processor({
+        data: { scanId: "s2", repoUrl: "https://github.com/test/repo" },
+      });
+
+      expect(result).toEqual({ workflowId: "wf-abc" });
+    });
+  });
+
+  describe("createFixBridgeWorker (extended)", () => {
+    it("propagates startFixWorkflow errors to the job processor", async () => {
+      vi.mocked(startFixWorkflow).mockRejectedValue(
+        new Error("Workflow timeout"),
+      );
+
+      createFixBridgeWorker();
+      const worker = workerInstances[0]!;
+
+      await expect(
+        worker.processor({
+          data: { fixId: "f-fail", findingId: "fd-fail", scanId: "s-fail" },
+        }),
+      ).rejects.toThrow("Workflow timeout");
+    });
+
+    it("returns workflowId in result object", async () => {
+      vi.mocked(startFixWorkflow).mockResolvedValue("wf-fix-123");
+
+      createFixBridgeWorker();
+      const worker = workerInstances[0]!;
+      const result = await worker.processor({
+        data: { fixId: "f2", findingId: "fd2", scanId: "s2" },
+      });
+
+      expect(result).toEqual({ workflowId: "wf-fix-123" });
+    });
+  });
+
   describe("startBridgeWorkers", () => {
     it("starts both scan and fix bridge workers", async () => {
       vi.mocked(startScanWorkflow).mockResolvedValue("wf-1");
@@ -112,6 +174,28 @@ describe("temporal-bridge", () => {
       for (const w of workerInstances) {
         expect(w.close).toHaveBeenCalled();
       }
+    });
+
+    it("cleanup function can be called multiple times safely", async () => {
+      vi.mocked(startScanWorkflow).mockResolvedValue("wf-1");
+      vi.mocked(startFixWorkflow).mockResolvedValue("wf-2");
+
+      const cleanup = await startBridgeWorkers();
+
+      await cleanup();
+      await cleanup(); // Second call should not throw
+
+      for (const w of workerInstances) {
+        expect(w.close).toHaveBeenCalledTimes(2);
+      }
+    });
+
+    it("returns a function (cleanup)", async () => {
+      vi.mocked(startScanWorkflow).mockResolvedValue("wf-1");
+      vi.mocked(startFixWorkflow).mockResolvedValue("wf-2");
+
+      const cleanup = await startBridgeWorkers();
+      expect(typeof cleanup).toBe("function");
     });
   });
 });

@@ -114,4 +114,88 @@ describe("corsMiddleware", () => {
     expect(allowHeaders).toContain("Authorization");
     expect(allowHeaders).toContain("X-API-Key");
   });
+
+  it("allows Content-Type in preflight headers", async () => {
+    const app = buildApp();
+    const res = await app.request("/test", {
+      method: "OPTIONS",
+      headers: {
+        Origin: "http://localhost:3000",
+        "Access-Control-Request-Method": "POST",
+        "Access-Control-Request-Headers": "Content-Type",
+      },
+    });
+
+    expect(res.status).toBe(204);
+    const allowHeaders = res.headers.get("Access-Control-Allow-Headers");
+    expect(allowHeaders).toContain("Content-Type");
+  });
+
+  it("blocks preflight from disallowed origin", async () => {
+    const app = buildApp();
+    const res = await app.request("/test", {
+      method: "OPTIONS",
+      headers: {
+        Origin: "http://attacker.com",
+        "Access-Control-Request-Method": "POST",
+      },
+    });
+
+    // Hono CORS middleware does not set allow-origin for disallowed origins
+    expect(res.headers.get("Access-Control-Allow-Origin")).toBeNull();
+  });
+
+  it("sets Access-Control-Max-Age header on preflight", async () => {
+    const app = buildApp();
+    const res = await app.request("/test", {
+      method: "OPTIONS",
+      headers: {
+        Origin: "http://localhost:3000",
+        "Access-Control-Request-Method": "GET",
+      },
+    });
+
+    expect(res.headers.get("Access-Control-Max-Age")).toBe("86400");
+  });
+
+  it("allows PUT and PATCH methods in preflight", async () => {
+    const app = buildApp();
+    const res = await app.request("/test", {
+      method: "OPTIONS",
+      headers: {
+        Origin: "http://localhost:3000",
+        "Access-Control-Request-Method": "PUT",
+      },
+    });
+
+    expect(res.status).toBe(204);
+    const methods = res.headers.get("Access-Control-Allow-Methods");
+    expect(methods).toContain("PUT");
+    expect(methods).toContain("PATCH");
+  });
+
+  it("falls back to localhost when ALLOWED_ORIGINS is empty string", async () => {
+    vi.stubEnv("ALLOWED_ORIGINS", "");
+    const app = buildApp();
+    // Empty string is falsy, so falls back to default ["http://localhost:3000"]
+    const res = await app.request("/test", {
+      headers: { Origin: "http://localhost:3000" },
+    });
+
+    expect(res.headers.get("Access-Control-Allow-Origin")).toBe(
+      "http://localhost:3000",
+    );
+  });
+
+  it("trims whitespace around origins from env", async () => {
+    vi.stubEnv("ALLOWED_ORIGINS", "  https://clawsecurity.com  ,  https://api.clawsecurity.com  ");
+    const app = buildApp();
+    const res = await app.request("/test", {
+      headers: { Origin: "https://clawsecurity.com" },
+    });
+
+    expect(res.headers.get("Access-Control-Allow-Origin")).toBe(
+      "https://clawsecurity.com",
+    );
+  });
 });

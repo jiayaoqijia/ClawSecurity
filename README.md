@@ -32,19 +32,19 @@ Web Dashboard (Next.js)  -->  Queen API (Hono)  -->  Worker Pool (Claude Code)
 
 ## Current Status
 
-**Phases 1-10 complete.** All packages built, tested, and integrated end-to-end.
+**Phases 1-11 complete.** All packages built, tested, and integrated end-to-end.
 
 | Package | Purpose | Tests |
 |---------|---------|-------|
-| `@clawsec/shared` | DB schema (Drizzle), types, migrations | 32 |
+| `@clawsec/shared` | DB schema (Drizzle), types, migrations, seed data | 45 |
 | `@clawsec/scanner` | Semgrep, Trivy, osv-scanner + 12 custom rules | 80 |
 | `@clawsec/fixer` | Patch generation, verification, LOC pricing, redactor | 90 |
-| `@clawsec/payment` | Stripe Meters + USDC escrow on Base L2 | 38 |
-| `@clawsec/api` | Hono REST API + auth + GitHub + schedules + notifications + Zod validation | 496 |
+| `@clawsec/payment` | Stripe Meters + USDC escrow on Base L2 | 48 |
+| `@clawsec/api` | Hono REST API + auth + GitHub + OpenClaw plugin + Zod validation | 575 |
 | `@clawsec/worker` | Temporal workflows + E2B sandbox + scheduled scans | 76 |
 | `@clawsec/cli` | `clawsec scan/fix/report/schedule/integration/settings` | 53 |
-| `apps/web` | Next.js dashboard -- API client, utils | 39 |
-| **Total** | | **904** |
+| `apps/web` | Next.js dashboard -- components, API client, E2E (Playwright) | 64 |
+| **Total** | | **1,031** |
 
 **Dashboard** (`apps/web`): Next.js 16 + shadcn/ui, dark-mode-first. Pages: Dashboard, Scans, Scan Detail, Fixes, Fix Preview (react-diff-viewer), Monitor (Xterm.js), Billing, Integrations (GitHub repos), Schedules (cron scans), Settings (notifications). API client with WebSocket streaming, OWASP radar chart, loading skeletons, error boundaries.
 
@@ -74,6 +74,12 @@ Web Dashboard (Next.js)  -->  Queen API (Hono)  -->  Worker Pool (Claude Code)
 
 **Database Migrations** (`packages/shared`): Drizzle ORM migration infrastructure with config and CLI runner.
 
+**OpenClaw Plugin** (`openclaw.plugin.json` + `packages/api/src/plugin.ts`): Plugin manifest with `register(api)` integration exposing scan, fix, and report capabilities to the OpenClaw agent platform.
+
+**Database Seeding** (`packages/shared/src/db/seed.ts`): Idempotent seed script with 2 users, 3 scans, 8 findings (all OWASP categories), 2 fixes, 2 GitHub integrations, 2 schedules, 2 notification preferences.
+
+**Deployment Configs** (`infra/`): Railway (`railway.toml`), Fly.io (`fly.toml`), and environment variable documentation. Grafana dashboard with 6 panels for Prometheus metrics visualization.
+
 **Infrastructure:** Dockerfiles (API + worker), Docker Compose (5 services), GitHub Actions CI.
 
 ## Tech Stack
@@ -89,7 +95,7 @@ Web Dashboard (Next.js)  -->  Queen API (Hono)  -->  Worker Pool (Claude Code)
 | Payment (crypto) | USDC escrow on Base L2 (Foundry + Viem) |
 | Auth | JWT (jose) + API keys + bcryptjs |
 | Observability | Pino logging + Prometheus (prom-client) |
-| Testing | Vitest (700 tests) |
+| Testing | Vitest (1,031 tests) + Playwright E2E |
 | CLI | Commander.js (`clawsec` binary) |
 | CI/CD | GitHub Actions |
 | Containers | Docker + Docker Compose |
@@ -121,7 +127,7 @@ clawsecurity/
 pnpm install
 pnpm dev        # API server (port 3001)
 pnpm dev:web    # Frontend (port 3000)
-pnpm test       # Run all 700 tests
+pnpm test       # Run all 1,031 tests
 pnpm check      # Type-check all packages
 ```
 

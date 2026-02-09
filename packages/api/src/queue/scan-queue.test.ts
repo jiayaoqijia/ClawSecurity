@@ -52,4 +52,25 @@ describe("scan-queue", () => {
       enqueueScan("scan-fail", "https://github.com/test/repo"),
     ).rejects.toThrow("Redis connection lost");
   });
+
+  it("enqueueScan passes repoUrl in data payload", async () => {
+    await enqueueScan("scan-url", "https://github.com/org/project");
+
+    const callArgs = addMock.mock.calls[0]!;
+    expect(callArgs[1].repoUrl).toBe("https://github.com/org/project");
+  });
+
+  it("enqueueScan passes scanId in data payload", async () => {
+    await enqueueScan("scan-id-check", "https://github.com/test/repo");
+
+    const callArgs = addMock.mock.calls[0]!;
+    expect(callArgs[1].scanId).toBe("scan-id-check");
+  });
+
+  it("enqueueScan uses 'scan' as the job name", async () => {
+    await enqueueScan("scan-name", "https://github.com/test/repo");
+
+    const callArgs = addMock.mock.calls[0]!;
+    expect(callArgs[0]).toBe("scan");
+  });
 });

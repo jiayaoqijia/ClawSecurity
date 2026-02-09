@@ -52,4 +52,42 @@ describe("compareSeverity", () => {
       }
     }
   });
+
+  it("returns consistent sign for transitive comparisons (a > b > c implies a > c)", () => {
+    expect(compareSeverity("critical", "high")).toBeGreaterThan(0);
+    expect(compareSeverity("high", "medium")).toBeGreaterThan(0);
+    expect(compareSeverity("critical", "medium")).toBeGreaterThan(0);
+  });
+
+  it("is antisymmetric (compare(a,b) = -compare(b,a))", () => {
+    expect(compareSeverity("critical", "low")).toBe(
+      -compareSeverity("low", "critical"),
+    );
+    expect(compareSeverity("high", "medium")).toBe(
+      -compareSeverity("medium", "high"),
+    );
+  });
+});
+
+describe("SEVERITY_ORDER (extended)", () => {
+  it("contains exactly 4 severity levels", () => {
+    expect(Object.keys(SEVERITY_ORDER)).toHaveLength(4);
+  });
+
+  it("all values are positive integers", () => {
+    for (const value of Object.values(SEVERITY_ORDER)) {
+      expect(value).toBeGreaterThan(0);
+      expect(Number.isInteger(value)).toBe(true);
+    }
+  });
+
+  it("critical has the highest numeric value", () => {
+    const maxValue = Math.max(...Object.values(SEVERITY_ORDER));
+    expect(SEVERITY_ORDER.critical).toBe(maxValue);
+  });
+
+  it("low has the lowest numeric value", () => {
+    const minValue = Math.min(...Object.values(SEVERITY_ORDER));
+    expect(SEVERITY_ORDER.low).toBe(minValue);
+  });
 });

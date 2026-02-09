@@ -1,0 +1,76 @@
+[build]
+builder = "DOCKERFILE"
+
+[deploy]
+restartPolicyType = "ON_FAILURE"
+restartPolicyMaxRetries = 5
+
+# --- API Service ---
+[[services]]
+name = "api"
+
+[services.build]
+dockerfilePath = "infra/docker/Dockerfile.api"
+
+[services.deploy]
+healthcheckPath = "/health"
+healthcheckTimeout = 5
+numReplicas = 1
+sleepApplication = false
+
+[[services.deploy.envs]]
+DATABASE_URL = { variable = "DATABASE_URL" }
+REDIS_URL = { variable = "REDIS_URL" }
+STRIPE_SECRET_KEY = { variable = "STRIPE_SECRET_KEY" }
+STRIPE_WEBHOOK_SECRET = { variable = "STRIPE_WEBHOOK_SECRET" }
+GITHUB_CLIENT_ID = { variable = "GITHUB_CLIENT_ID" }
+GITHUB_CLIENT_SECRET = { variable = "GITHUB_CLIENT_SECRET" }
+GITHUB_ACCESS_TOKEN = { variable = "GITHUB_ACCESS_TOKEN" }
+GITHUB_WEBHOOK_SECRET = { variable = "GITHUB_WEBHOOK_SECRET" }
+JWT_SECRET = { variable = "JWT_SECRET" }
+E2B_API_KEY = { variable = "E2B_API_KEY" }
+TEMPORAL_ADDRESS = { variable = "TEMPORAL_ADDRESS" }
+SMTP_HOST = { variable = "SMTP_HOST" }
+SMTP_PORT = { variable = "SMTP_PORT" }
+SMTP_USER = { variable = "SMTP_USER" }
+SMTP_PASS = { variable = "SMTP_PASS" }
+SMTP_FROM = { variable = "SMTP_FROM" }
+BASE_RPC_URL = { variable = "BASE_RPC_URL" }
+ESCROW_CONTRACT_ADDRESS = { variable = "ESCROW_CONTRACT_ADDRESS" }
+TREASURY_PRIVATE_KEY = { variable = "TREASURY_PRIVATE_KEY" }
+
+# --- Worker Service ---
+[[services]]
+name = "worker"
+
+[services.build]
+dockerfilePath = "infra/docker/Dockerfile.worker"
+
+[services.deploy]
+numReplicas = 1
+sleepApplication = false
+
+[[services.deploy.envs]]
+DATABASE_URL = { variable = "DATABASE_URL" }
+REDIS_URL = { variable = "REDIS_URL" }
+TEMPORAL_ADDRESS = { variable = "TEMPORAL_ADDRESS" }
+E2B_API_KEY = { variable = "E2B_API_KEY" }
+GITHUB_ACCESS_TOKEN = { variable = "GITHUB_ACCESS_TOKEN" }
+BASE_RPC_URL = { variable = "BASE_RPC_URL" }
+ESCROW_CONTRACT_ADDRESS = { variable = "ESCROW_CONTRACT_ADDRESS" }
+TREASURY_PRIVATE_KEY = { variable = "TREASURY_PRIVATE_KEY" }
+STRIPE_SECRET_KEY = { variable = "STRIPE_SECRET_KEY" }
+
+# --- Web Frontend ---
+[[services]]
+name = "web"
+
+[services.build]
+builder = "NIXPACKS"
+buildCommand = "pnpm install && pnpm --filter @clawsec/web build"
+startCommand = "pnpm --filter @clawsec/web start"
+
+[services.deploy]
+healthcheckPath = "/"
+healthcheckTimeout = 10
+numReplicas = 1

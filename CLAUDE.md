@@ -6,7 +6,7 @@
 ## Project Structure & Module Organization
 
 - Source code: `packages/` (monorepo with pnpm workspaces)
-  - `packages/api/` - Hono REST API + auth + GitHub webhooks + schedules + notifications + report export
+  - `packages/api/` - Hono REST API server + WebSocket + Temporal bridge + billing + webhooks
   - `packages/scanner/` - Security scanner orchestrator (Semgrep, Trivy, osv-scanner) + 12 custom rules
   - `packages/fixer/` - Remediation engine (patch generation, verification, pricing)
   - `packages/payment/` - Stripe Meters + USDC escrow on Base L2
@@ -25,7 +25,7 @@
 - Runtime baseline: Node **22+**, pnpm **10+**
 - Install deps: `pnpm install`
 - Type-check/build: `pnpm build` (or `pnpm check` for type-check only)
-- Tests: `pnpm test` (vitest, 904 tests across 82 test files)
+- Tests: `pnpm test` (vitest, 1031 tests across 86 test files)
 - CLI: `pnpm --filter @clawsec/cli` or `npx clawsec scan <path>`
 - Dev API: `pnpm dev` (port 3001)
 - Dev frontend: `pnpm dev:web` (port 3000)
@@ -45,7 +45,7 @@
 - Naming: match source names with `*.test.ts`; e2e in `*.e2e.test.ts`.
 - Run `pnpm test` before pushing when you touch logic.
 - Mock external dependencies (execa, Stripe SDK, Viem) using `vi.mock()`.
-- Current: 904 tests across shared (32), scanner (80), fixer (90), payment (38), api (496), worker (76), cli (53), web (39).
+- Current: 1031 tests across shared (45), scanner (80), fixer (90), payment (48), api (575), worker (76), cli (53), web (64).
 
 ## Commit Rules
 
@@ -98,3 +98,4 @@
 - Phase 8 (Frontend + CLI): Done -- integrations/schedules/settings pages, API client + hooks, CLI schedule/integration/settings commands, test expansion to 700
 - Phase 9 (Hardening + Docs): Done -- GitHub OAuth authorize route, shared type exports, Zod request validation, OpenAPI 3.1 spec update (30+ endpoints), E2E integration tests, unit test expansion to 779
 - Phase 10 (Coverage + Features): Done -- GitHub PR comment posting, frontend test infra + API client/utils tests, user-service + WebSocket stream tests, deep test expansion across auth/fixer/worker/scanner to 904
+- Phase 11 (Polish + Infrastructure): Done -- OpenClaw plugin integration, DB seed data, frontend component tests (sidebar/settings/integrations/schedules), Playwright E2E tests, Dependabot vuln fixes (nodemailer, esbuild override), deployment configs (Railway/Fly.io), Grafana dashboard, deep test expansion to 1031

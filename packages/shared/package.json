@@ -8,7 +8,8 @@
   "scripts": {
     "build": "tsc",
     "check": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "seed": "tsx src/db/seed.ts"
   },
   "dependencies": {
     "drizzle-orm": "^0.44.0",
