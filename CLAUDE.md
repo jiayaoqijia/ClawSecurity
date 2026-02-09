@@ -20,13 +20,13 @@
 
 ## Build, Test, and Development Commands
 
-- Runtime baseline: Node **22+**
+- Runtime baseline: Node **22+**, pnpm **10+**
 - Install deps: `pnpm install`
-- Type-check/build: `pnpm build`
-- Lint/format: `pnpm check`
-- Tests: `pnpm test` (vitest)
-- Dev API: `pnpm dev`
-- Dev frontend: `pnpm dev:web`
+- Type-check/build: `pnpm build` (or `pnpm check` for type-check only)
+- Tests: `pnpm test` (vitest, 150 tests across 18 test files)
+- Dev API: `pnpm dev` (port 3001)
+- Dev frontend: `pnpm dev:web` (port 3000)
+- Single package: `pnpm --filter @clawsec/<name> test|check|build`
 
 ## Coding Style & Naming Conventions
 
@@ -41,6 +41,8 @@
 - Framework: Vitest with V8 coverage thresholds (70% lines/branches/functions/statements).
 - Naming: match source names with `*.test.ts`; e2e in `*.e2e.test.ts`.
 - Run `pnpm test` before pushing when you touch logic.
+- Mock external dependencies (execa, Stripe SDK, Viem) using `vi.mock()`.
+- Current: 150 tests across shared (13), scanner (44), fixer (40), payment (18), api (30), worker (5).
 
 ## Commit Rules
 
@@ -69,10 +71,17 @@
 ## Key Architecture Decisions
 
 - See `DESIGN.md` for the full "Ant Colony" architecture and tech stack.
-- **API:** Hono (TypeScript) REST + WebSocket
-- **DB:** PostgreSQL (scans, findings, fixes, payments, workers)
+- **API:** Hono (TypeScript) REST + WebSocket (`packages/api/`)
+- **DB:** PostgreSQL with Drizzle ORM (`packages/shared/src/db/schema.ts`)
 - **Queue:** BullMQ (ingestion) + Temporal (workflow orchestration)
 - **Sandbox:** E2B / Firecracker microVMs for isolated scan execution
 - **Payment:** Stripe Meters API (fiat) + USDC escrow on Base L2 (crypto)
 - **Frontend:** Next.js 16 + shadcn/ui + Tailwind CSS v4, dark-mode-first
 - **UI Components:** react-diff-viewer-continued, Xterm.js, Recharts, Nivo
+- **Worker:** Temporal workflows + activities wrapping scanner/fixer (`packages/worker/`)
+
+## Phase Completion Status
+
+- Phase 1 (Foundation): Done -- monorepo, all packages, DB schema, API routes, scanner engines, fixer, payment, dashboard
+- Phase 2 (Dashboard + Polish): Done -- API client, WebSocket hooks, diff viewer, xterm terminal, Nivo charts, review fixes, 150 tests, Temporal worker
+- Phase 3 (Remediation + Integration): In progress
