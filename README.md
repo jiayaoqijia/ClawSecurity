@@ -32,18 +32,18 @@ Web Dashboard (Next.js)  -->  Queen API (Hono)  -->  Worker Pool (Claude Code)
 
 ## Current Status
 
-**Phases 1-8 complete.** All packages built, tested, and integrated end-to-end.
+**Phases 1-9 complete.** All packages built, tested, and integrated end-to-end.
 
 | Package | Purpose | Tests |
 |---------|---------|-------|
 | `@clawsec/shared` | DB schema (Drizzle), types, migrations | 32 |
-| `@clawsec/scanner` | Semgrep, Trivy, osv-scanner + 12 custom rules | 66 |
+| `@clawsec/scanner` | Semgrep, Trivy, osv-scanner + 12 custom rules | 74 |
 | `@clawsec/fixer` | Patch generation, verification, LOC pricing, redactor | 74 |
 | `@clawsec/payment` | Stripe Meters + USDC escrow on Base L2 | 38 |
-| `@clawsec/api` | Hono REST API + auth + GitHub + schedules + notifications | 386 |
-| `@clawsec/worker` | Temporal workflows + E2B sandbox + scheduled scans | 58 |
-| `@clawsec/cli` | `clawsec scan/fix/report/schedule/integration/settings` | 46 |
-| **Total** | | **700** |
+| `@clawsec/api` | Hono REST API + auth + GitHub + schedules + notifications + Zod validation | 444 |
+| `@clawsec/worker` | Temporal workflows + E2B sandbox + scheduled scans | 64 |
+| `@clawsec/cli` | `clawsec scan/fix/report/schedule/integration/settings` | 53 |
+| **Total** | | **779** |
 
 **Dashboard** (`apps/web`): Next.js 16 + shadcn/ui, dark-mode-first. Pages: Dashboard, Scans, Scan Detail, Fixes, Fix Preview (react-diff-viewer), Monitor (Xterm.js), Billing, Integrations (GitHub repos), Schedules (cron scans), Settings (notifications). API client with WebSocket streaming, OWASP radar chart, loading skeletons, error boundaries.
 
@@ -55,7 +55,11 @@ Web Dashboard (Next.js)  -->  Queen API (Hono)  -->  Worker Pool (Claude Code)
 
 **Smart Contracts** (`contracts/`): ClawEscrow.sol with Foundry tests.
 
-**Auth & Security** (`packages/api`): JWT + API key authentication, user registration/login, GitHub OAuth. Security headers (CSP, HSTS, X-Frame-Options), CORS hardening, rate limiting, audit logging.
+**Auth & Security** (`packages/api`): JWT + API key authentication, user registration/login, GitHub OAuth (authorize + callback). Security headers (CSP, HSTS, X-Frame-Options), CORS hardening, rate limiting, audit logging. Zod request validation on schedules, notifications, and GitHub routes.
+
+**Shared Types** (`packages/shared`): Exported Schedule, GithubIntegration, NotificationPreferences, PaginatedResponse, ErrorResponse types. Used across API, CLI, and frontend packages.
+
+**API Documentation** (`docs/`): OpenAPI 3.1 spec covering all 30+ endpoints including GitHub webhooks, schedules CRUD, notifications, scan export, and OAuth.
 
 **GitHub Integration** (`packages/api`): Webhook receiver with HMAC-SHA256 signature verification, auto-scan on push/PR. GitHub OAuth login. Repo management (register, list, delete integrations).
 
@@ -68,8 +72,6 @@ Web Dashboard (Next.js)  -->  Queen API (Hono)  -->  Worker Pool (Claude Code)
 **Observability** (`packages/api`): Pino structured logging (JSON in prod, pretty in dev), Prometheus metrics at GET /metrics (request counters, duration histograms, job/pool gauges), request-id middleware.
 
 **Database Migrations** (`packages/shared`): Drizzle ORM migration infrastructure with config and CLI runner.
-
-**API Documentation** (`docs/`): OpenAPI 3.1 spec covering all 20+ endpoints.
 
 **Infrastructure:** Dockerfiles (API + worker), Docker Compose (5 services), GitHub Actions CI.
 
