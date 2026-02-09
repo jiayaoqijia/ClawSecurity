@@ -10,6 +10,7 @@ COPY package.json pnpm-workspace.yaml pnpm-lock.yaml tsconfig.json ./
 COPY packages/shared/package.json packages/shared/
 COPY packages/scanner/package.json packages/scanner/
 COPY packages/fixer/package.json packages/fixer/
+COPY packages/payment/package.json packages/payment/
 COPY packages/worker/package.json packages/worker/
 COPY packages/api/package.json packages/api/
 
@@ -19,6 +20,7 @@ RUN pnpm install --frozen-lockfile
 COPY packages/shared/ packages/shared/
 COPY packages/scanner/ packages/scanner/
 COPY packages/fixer/ packages/fixer/
+COPY packages/payment/ packages/payment/
 COPY packages/worker/ packages/worker/
 COPY packages/api/ packages/api/
 
