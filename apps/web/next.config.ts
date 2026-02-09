@@ -1,17 +1,7 @@
 import type { NextConfig } from "next";
-import { resolve, dirname } from "path";
-import { fileURLToPath } from "url";
-
-const __dirname = dirname(fileURLToPath(import.meta.url));
 
 const nextConfig: NextConfig = {
   compress: true,
-
-  experimental: {
-    turbo: {
-      root: resolve(__dirname, "../.."),
-    },
-  },
 
   images: {
     formats: ["image/avif", "image/webp"],

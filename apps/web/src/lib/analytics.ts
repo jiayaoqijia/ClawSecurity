@@ -1,6 +1,6 @@
 import type { Metric } from "web-vitals";
 
-export type WebVitalName = "LCP" | "FID" | "CLS" | "TTFB" | "INP";
+export type WebVitalName = "LCP" | "CLS" | "TTFB" | "INP";
 
 export interface AnalyticsConfig {
   /** Remote endpoint to POST metrics to in production. */
@@ -48,7 +48,7 @@ function sendMetric(metric: Metric): void {
 }
 
 /**
- * Register Web Vitals observers for LCP, FID, CLS, TTFB, and INP.
+ * Register Web Vitals observers for LCP, CLS, TTFB, and INP.
  * Call this once in your app's entry point or layout.
  */
 export async function reportWebVitals(overrideConfig?: AnalyticsConfig): Promise<void> {
@@ -56,10 +56,9 @@ export async function reportWebVitals(overrideConfig?: AnalyticsConfig): Promise
     configureAnalytics(overrideConfig);
   }
 
-  const { onLCP, onFID, onCLS, onTTFB, onINP } = await import("web-vitals");
+  const { onLCP, onCLS, onTTFB, onINP } = await import("web-vitals");
 
   onLCP(sendMetric);
-  onFID(sendMetric);
   onCLS(sendMetric);
   onTTFB(sendMetric);
   onINP(sendMetric);

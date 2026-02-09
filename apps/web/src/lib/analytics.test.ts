@@ -2,14 +2,12 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 
 // Mock web-vitals
 const mockOnLCP = vi.fn();
-const mockOnFID = vi.fn();
 const mockOnCLS = vi.fn();
 const mockOnTTFB = vi.fn();
 const mockOnINP = vi.fn();
 
 vi.mock("web-vitals", () => ({
   onLCP: mockOnLCP,
-  onFID: mockOnFID,
   onCLS: mockOnCLS,
   onTTFB: mockOnTTFB,
   onINP: mockOnINP,
@@ -26,10 +24,9 @@ describe("analytics", () => {
     vi.clearAllMocks();
   });
 
-  it("reportWebVitals registers all five Web Vital observers", async () => {
+  it("reportWebVitals registers all four Web Vital observers", async () => {
     await reportWebVitals();
     expect(mockOnLCP).toHaveBeenCalledOnce();
-    expect(mockOnFID).toHaveBeenCalledOnce();
     expect(mockOnCLS).toHaveBeenCalledOnce();
     expect(mockOnTTFB).toHaveBeenCalledOnce();
     expect(mockOnINP).toHaveBeenCalledOnce();
@@ -174,7 +171,7 @@ describe("analytics", () => {
     });
 
     _sendMetricForTesting({
-      name: "FID",
+      name: "INP",
       value: 10,
       rating: "good",
       id: "v1-cfg",
