@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { z } from "zod";
 import {
   createSchedule,
   listSchedules,
@@ -11,10 +12,26 @@ const schedules = new Hono();
 
 const repoUrlPattern = /^(https:\/\/|git@)[\w.\-/:@]+$/;
 
-// Validate cron expression: must be 5 space-separated fields
-function isValidCron(expr: string): boolean {
-  return expr.trim().split(/\s+/).length === 5;
-}
+const cronSchema = z.string().refine(
+  (val) => val.trim().split(/\s+/).length === 5,
+  { message: "Invalid cron expression" },
+);
+
+const createScheduleSchema = z.object({
+  repoUrl: z.string({ error: "repoUrl is required" }).regex(repoUrlPattern, "Invalid repository URL"),
+  cronExpression: z.string({ error: "cronExpression is required" }).refine(
+    (val) => val.trim().split(/\s+/).length === 5,
+    { message: "Invalid cron expression" },
+  ),
+  engines: z.array(z.string()).optional(),
+  enabled: z.boolean().optional(),
+});
+
+const updateScheduleSchema = z.object({
+  cronExpression: cronSchema.optional(),
+  engines: z.array(z.string()).optional(),
+  enabled: z.boolean().optional(),
+});
 
 schedules.post("/", async (c) => {
   const user = c.get("user");
@@ -22,26 +39,14 @@ schedules.post("/", async (c) => {
     return c.json({ error: "Authentication required", status: 401 }, 401);
   }
 
-  const body = await c.req.json<{
-    repoUrl?: string;
-    cronExpression?: string;
-    engines?: string[];
-    enabled?: boolean;
-  }>();
-
-  if (!body.repoUrl || typeof body.repoUrl !== "string") {
-    return c.json({ error: "repoUrl is required", status: 400 }, 400);
-  }
-  if (!repoUrlPattern.test(body.repoUrl)) {
-    return c.json({ error: "Invalid repository URL", status: 400 }, 400);
-  }
-  if (!body.cronExpression || typeof body.cronExpression !== "string") {
-    return c.json({ error: "cronExpression is required", status: 400 }, 400);
-  }
-  if (!isValidCron(body.cronExpression)) {
-    return c.json({ error: "Invalid cron expression", status: 400 }, 400);
+  const raw = await c.req.json();
+  const parsed = createScheduleSchema.safeParse(raw);
+  if (!parsed.success) {
+    const msg = parsed.error.issues.map((e) => e.message).join(", ");
+    return c.json({ error: msg, status: 400 }, 400);
   }
 
+  const body = parsed.data;
   const result = await createSchedule({
     userId: user.id,
     repoUrl: body.repoUrl,
@@ -87,16 +92,14 @@ schedules.put("/:id", async (c) => {
   }
 
   const id = c.req.param("id");
-  const body = await c.req.json<{
-    cronExpression?: string;
-    engines?: string[];
-    enabled?: boolean;
-  }>();
-
-  if (body.cronExpression && !isValidCron(body.cronExpression)) {
-    return c.json({ error: "Invalid cron expression", status: 400 }, 400);
+  const raw = await c.req.json();
+  const parsed = updateScheduleSchema.safeParse(raw);
+  if (!parsed.success) {
+    const msg = parsed.error.issues.map((e) => e.message).join(", ");
+    return c.json({ error: msg, status: 400 }, 400);
   }
 
+  const body = parsed.data;
   const result = await updateSchedule(id, user.id, {
     cronExpression: body.cronExpression,
     engines: body.engines,

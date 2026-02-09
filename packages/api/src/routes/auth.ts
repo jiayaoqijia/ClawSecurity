@@ -172,6 +172,16 @@ auth.get("/github", (c) => {
   return c.redirect(url);
 });
 
+// GET /github/authorize - Return authorization URL as JSON (API-friendly)
+auth.get("/github/authorize", (c) => {
+  cleanExpiredStates();
+  const state = generateState();
+  oauthStates.set(state, Date.now());
+
+  const url = getAuthorizationUrl(state);
+  return c.json({ url, state });
+});
+
 // GET /github/callback - Handle GitHub OAuth callback
 auth.get("/github/callback", async (c) => {
   const code = c.req.query("code");

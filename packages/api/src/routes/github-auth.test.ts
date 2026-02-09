@@ -257,5 +257,128 @@ describe("GitHub OAuth auth routes", () => {
         expect.objectContaining({ name: "octocat" }),
       );
     });
+
+    it("consumes state so it cannot be reused", async () => {
+      await app.request("/api/v1/auth/github", { redirect: "manual" });
+
+      vi.mocked(exchangeCodeForToken).mockResolvedValue("gho_token");
+      vi.mocked(getGitHubUser).mockResolvedValue(mockGitHubUser);
+      vi.mocked(findByGitHubId).mockResolvedValue(mockUserRow as any);
+
+      // First callback should succeed
+      const res1 = await app.request(
+        "/api/v1/auth/github/callback?code=valid-code&state=mock-state-abc123",
+      );
+      expect(res1.status).toBe(200);
+
+      // Same state should fail (already consumed)
+      const res2 = await app.request(
+        "/api/v1/auth/github/callback?code=valid-code&state=mock-state-abc123",
+      );
+      expect(res2.status).toBe(400);
+      const body = await res2.json();
+      expect(body.error).toBe("Invalid or expired state parameter");
+    });
+
+    it("returns 400 when code and state are both missing", async () => {
+      const res = await app.request("/api/v1/auth/github/callback");
+      expect(res.status).toBe(400);
+      const body = await res.json();
+      expect(body.error).toBe("Missing code parameter");
+    });
+
+    it("calls signToken with correct user id for new user", async () => {
+      const { signToken } = await import("../middleware/auth.js");
+      await app.request("/api/v1/auth/github", { redirect: "manual" });
+
+      vi.mocked(exchangeCodeForToken).mockResolvedValue("gho_token");
+      vi.mocked(getGitHubUser).mockResolvedValue(mockGitHubUser);
+      vi.mocked(findByGitHubId).mockResolvedValue(null);
+      vi.mocked(findByEmail).mockResolvedValue(null);
+      vi.mocked(createGitHubUser).mockResolvedValue(mockUserPublic);
+
+      await app.request(
+        "/api/v1/auth/github/callback?code=valid-code&state=mock-state-abc123",
+      );
+      expect(vi.mocked(signToken)).toHaveBeenCalledWith("user-001");
+    });
+
+    it("calls signToken with correct user id for linked user", async () => {
+      const { signToken } = await import("../middleware/auth.js");
+      await app.request("/api/v1/auth/github", { redirect: "manual" });
+
+      vi.mocked(exchangeCodeForToken).mockResolvedValue("gho_token");
+      vi.mocked(getGitHubUser).mockResolvedValue(mockGitHubUser);
+      vi.mocked(findByGitHubId).mockResolvedValue(null);
+      vi.mocked(findByEmail).mockResolvedValue(mockUserRow as any);
+
+      await app.request(
+        "/api/v1/auth/github/callback?code=valid-code&state=mock-state-abc123",
+      );
+      expect(vi.mocked(signToken)).toHaveBeenCalledWith("user-001");
+      expect(vi.mocked(linkGitHubAccount)).toHaveBeenCalled();
+    });
+
+    it("converts numeric GitHub ID to string", async () => {
+      await app.request("/api/v1/auth/github", { redirect: "manual" });
+
+      const bigIdGitHubUser = { ...mockGitHubUser, id: 9876543 };
+      vi.mocked(exchangeCodeForToken).mockResolvedValue("gho_token");
+      vi.mocked(getGitHubUser).mockResolvedValue(bigIdGitHubUser);
+      vi.mocked(findByGitHubId).mockResolvedValue(null);
+      vi.mocked(findByEmail).mockResolvedValue(null);
+      vi.mocked(createGitHubUser).mockResolvedValue(mockUserPublic);
+
+      await app.request(
+        "/api/v1/auth/github/callback?code=valid-code&state=mock-state-abc123",
+      );
+      expect(vi.mocked(findByGitHubId)).toHaveBeenCalledWith("9876543");
+      expect(vi.mocked(createGitHubUser)).toHaveBeenCalledWith(
+        expect.objectContaining({ githubId: "9876543" }),
+      );
+    });
+  });
+
+  describe("GET /api/v1/auth/github/authorize", () => {
+    it("returns JSON with authorization URL and state", async () => {
+      const res = await app.request("/api/v1/auth/github/authorize");
+      expect(res.status).toBe(200);
+      const body = await res.json();
+      expect(body.url).toContain("https://github.com/login/oauth/authorize");
+      expect(body.url).toContain("mock-state-abc123");
+      expect(body.state).toBe("mock-state-abc123");
+    });
+
+    it("returns a state that can be used in callback", async () => {
+      const authorizeRes = await app.request("/api/v1/auth/github/authorize");
+      const { state } = await authorizeRes.json();
+
+      vi.mocked(exchangeCodeForToken).mockResolvedValue("gho_token");
+      vi.mocked(getGitHubUser).mockResolvedValue(mockGitHubUser);
+      vi.mocked(findByGitHubId).mockResolvedValue(mockUserRow as any);
+
+      const callbackRes = await app.request(
+        `/api/v1/auth/github/callback?code=valid-code&state=${state}`,
+      );
+      expect(callbackRes.status).toBe(200);
+      const body = await callbackRes.json();
+      expect(body.token).toBe("mock-jwt-token");
+    });
+
+    it("generates unique state per request", async () => {
+      // generateState is mocked to return same value, but verify it is called
+      const { generateState } = await import("../services/github-oauth.js");
+      vi.mocked(generateState).mockReturnValueOnce("state-1");
+      vi.mocked(generateState).mockReturnValueOnce("state-2");
+
+      const res1 = await app.request("/api/v1/auth/github/authorize");
+      const body1 = await res1.json();
+
+      const res2 = await app.request("/api/v1/auth/github/authorize");
+      const body2 = await res2.json();
+
+      expect(body1.state).toBe("state-1");
+      expect(body2.state).toBe("state-2");
+    });
   });
 });

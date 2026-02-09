@@ -101,7 +101,7 @@ describe("settings command", () => {
       expect.objectContaining({ method: "PUT" }),
     );
 
-    const callBody = JSON.parse(String(mockFetch.mock.calls[0][1].body));
+    const callBody = JSON.parse(String(mockFetch.mock.calls[0]![1].body));
     expect(callBody.emailScanComplete).toBe(false);
     expect(callBody.emailHighSeverity).toBe(true);
     expect(callBody.slackWebhook).toBe("https://hooks.slack.com/new");

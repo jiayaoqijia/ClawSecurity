@@ -151,7 +151,7 @@ describe("schedule command", () => {
       "--engines", "semgrep,trivy",
     ]);
 
-    const callBody = JSON.parse(String(mockFetch.mock.calls[0][1].body));
+    const callBody = JSON.parse(String(mockFetch.mock.calls[0]![1].body));
     expect(callBody.engines).toEqual(["semgrep", "trivy"]);
   });
 
@@ -186,7 +186,7 @@ describe("schedule command", () => {
     await program.parseAsync(["node", "clawsec", "schedule", "toggle", "sched-1"]);
 
     // Second call should be PUT with enabled: false
-    const putCall = mockFetch.mock.calls[1];
+    const putCall = mockFetch.mock.calls[1]!;
     const putBody = JSON.parse(String(putCall[1].body));
     expect(putBody.enabled).toBe(false);
 
@@ -241,5 +241,157 @@ describe("schedule command", () => {
       "https://api.example.com/api/v1/schedules",
       expect.any(Object),
     );
+  });
+
+  it("toggle outputs JSON when --json flag is passed", async () => {
+    const current = {
+      id: "sched-json",
+      repoUrl: "https://github.com/org/repo",
+      cron: "0 0 * * *",
+      enabled: true,
+      nextRun: "2026-02-10T00:00:00Z",
+    };
+    const updated = { ...current, enabled: false };
+
+    mockFetch
+      .mockResolvedValueOnce({ ok: true, json: () => Promise.resolve(current) })
+      .mockResolvedValueOnce({ ok: true, json: () => Promise.resolve(updated) });
+
+    await program.parseAsync(["node", "clawsec", "schedule", "toggle", "sched-json", "--json"]);
+
+    const jsonCall = logSpy.mock.calls.find((c: unknown[]) => {
+      try {
+        JSON.parse(String(c[0]));
+        return true;
+      } catch {
+        return false;
+      }
+    });
+
+    expect(jsonCall).toBeDefined();
+    const parsed = JSON.parse(String(jsonCall![0]));
+    expect(parsed.enabled).toBe(false);
+  });
+
+  it("handles API error on toggle GET request", async () => {
+    mockFetch.mockResolvedValue({
+      ok: false,
+      status: 404,
+      statusText: "Not Found",
+    });
+
+    await program.parseAsync(["node", "clawsec", "schedule", "toggle", "sched-missing"]);
+
+    const output = errorSpy.mock.calls.map((c: unknown[]) => c[0]).join("\n");
+    expect(output).toContain("Error: 404");
+    expect(process.exitCode).toBe(1);
+  });
+
+  it("handles API error on toggle PUT request", async () => {
+    const current = {
+      id: "sched-1",
+      repoUrl: "https://github.com/org/repo",
+      cron: "0 0 * * *",
+      enabled: true,
+      nextRun: "2026-02-10T00:00:00Z",
+    };
+
+    mockFetch
+      .mockResolvedValueOnce({ ok: true, json: () => Promise.resolve(current) })
+      .mockResolvedValueOnce({ ok: false, status: 500, statusText: "Internal Server Error" });
+
+    await program.parseAsync(["node", "clawsec", "schedule", "toggle", "sched-1"]);
+
+    const output = errorSpy.mock.calls.map((c: unknown[]) => c[0]).join("\n");
+    expect(output).toContain("Error: 500");
+    expect(process.exitCode).toBe(1);
+  });
+
+  it("handles API error on delete", async () => {
+    mockFetch.mockResolvedValue({
+      ok: false,
+      status: 404,
+      statusText: "Not Found",
+    });
+
+    await program.parseAsync(["node", "clawsec", "schedule", "delete", "sched-gone"]);
+
+    const output = errorSpy.mock.calls.map((c: unknown[]) => c[0]).join("\n");
+    expect(output).toContain("Error: 404");
+    expect(process.exitCode).toBe(1);
+  });
+
+  it("creates a schedule with --json output", async () => {
+    const created = {
+      id: "sched-json-create",
+      repoUrl: "https://github.com/org/repo",
+      cron: "0 6 * * 1",
+      enabled: true,
+      nextRun: "2026-02-17T06:00:00Z",
+    };
+
+    mockFetch.mockResolvedValue({
+      ok: true,
+      json: () => Promise.resolve(created),
+    });
+
+    await program.parseAsync([
+      "node", "clawsec", "schedule", "create",
+      "--repo", "https://github.com/org/repo",
+      "--cron", "0 6 * * 1",
+      "--json",
+    ]);
+
+    const jsonCall = logSpy.mock.calls.find((c: unknown[]) => {
+      try {
+        JSON.parse(String(c[0]));
+        return true;
+      } catch {
+        return false;
+      }
+    });
+
+    expect(jsonCall).toBeDefined();
+    const parsed = JSON.parse(String(jsonCall![0]));
+    expect(parsed.id).toBe("sched-json-create");
+  });
+
+  it("sends Authorization header when --api-key is provided", async () => {
+    mockFetch.mockResolvedValue({
+      ok: true,
+      json: () => Promise.resolve([]),
+    });
+
+    await program.parseAsync([
+      "node", "clawsec", "schedule", "list",
+      "--api-key", "test-key-123",
+    ]);
+
+    const callHeaders = mockFetch.mock.calls[0]![1].headers;
+    expect(callHeaders["Authorization"]).toBe("Bearer test-key-123");
+  });
+
+  it("toggle enables a disabled schedule", async () => {
+    const current = {
+      id: "sched-disabled",
+      repoUrl: "https://github.com/org/repo",
+      cron: "0 0 * * *",
+      enabled: false,
+      nextRun: "2026-02-10T00:00:00Z",
+    };
+    const updated = { ...current, enabled: true };
+
+    mockFetch
+      .mockResolvedValueOnce({ ok: true, json: () => Promise.resolve(current) })
+      .mockResolvedValueOnce({ ok: true, json: () => Promise.resolve(updated) });
+
+    await program.parseAsync(["node", "clawsec", "schedule", "toggle", "sched-disabled"]);
+
+    const putCall = mockFetch.mock.calls[1]!;
+    const putBody = JSON.parse(String(putCall[1].body));
+    expect(putBody.enabled).toBe(true);
+
+    const output = logSpy.mock.calls.map((c: unknown[]) => c[0]).join("\n");
+    expect(output).toContain("Schedule sched-disabled enabled.");
   });
 });

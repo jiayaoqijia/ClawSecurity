@@ -6,6 +6,9 @@ export * from "./db/schema.js";
 // API types
 export * from "./types/api.js";
 
+// Common types (pagination, errors, schedule, integrations)
+export * from "./types/common.js";
+
 // Scanner types
 export * from "./types/scanner.js";
 

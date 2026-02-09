@@ -164,4 +164,91 @@ describe("scheduledScanWorkflow", () => {
       expect.any(Function),
     );
   });
+
+  it("returns completed with zero findings when scan finds nothing", async () => {
+    activities.runScan.mockResolvedValue({ findings: [] });
+
+    const result = await scheduledScanWorkflow({
+      scheduleId: "sched-011",
+      repoUrl: "https://github.com/test/clean-repo.git",
+      engines: ["semgrep", "trivy"],
+    });
+
+    expect(result.status).toBe("completed");
+    expect(result.findingsCount).toBe(0);
+    expect(result.scheduleId).toBe("sched-011");
+  });
+
+  it("includes positive duration even on fast completion", async () => {
+    activities.runScan.mockResolvedValue({ findings: [] });
+
+    const result = await scheduledScanWorkflow({
+      scheduleId: "sched-012",
+      repoUrl: "https://github.com/test/repo.git",
+      engines: ["semgrep"],
+    });
+
+    expect(result.duration).toBeGreaterThanOrEqual(0);
+    expect(typeof result.duration).toBe("number");
+  });
+
+  it("still cleans up when runScan returns many findings", async () => {
+    const manyFindings = Array.from({ length: 100 }, (_, i) => ({
+      id: `f${i}`,
+      ruleId: `rule-${i}`,
+      severity: "medium",
+    }));
+    activities.runScan.mockResolvedValue({ findings: manyFindings });
+
+    const result = await scheduledScanWorkflow({
+      scheduleId: "sched-013",
+      repoUrl: "https://github.com/test/repo.git",
+      engines: ["semgrep"],
+    });
+
+    expect(result.status).toBe("completed");
+    expect(result.findingsCount).toBe(100);
+    expect(activities.cleanupWorkDir).toHaveBeenCalled();
+  });
+
+  it("calls sleep even when cleanup fails", async () => {
+    activities.cleanupWorkDir.mockRejectedValue(new Error("disk full"));
+
+    await scheduledScanWorkflow({
+      scheduleId: "sched-014",
+      repoUrl: "https://github.com/test/repo.git",
+      engines: ["semgrep"],
+    });
+
+    expect(mockSleep).toHaveBeenCalledWith("1 second");
+  });
+
+  it("returns failed status with zero findings on clone error", async () => {
+    activities.cloneRepo.mockRejectedValue(new Error("auth failure"));
+
+    const result = await scheduledScanWorkflow({
+      scheduleId: "sched-015",
+      repoUrl: "https://github.com/private/repo.git",
+      engines: ["semgrep"],
+    });
+
+    expect(result.status).toBe("failed");
+    expect(result.findingsCount).toBe(0);
+    expect(result.scheduleId).toBe("sched-015");
+    // cleanup should still be called
+    expect(activities.cleanupWorkDir).toHaveBeenCalled();
+  });
+
+  it("uses all provided engines", async () => {
+    await scheduledScanWorkflow({
+      scheduleId: "sched-016",
+      repoUrl: "https://github.com/test/repo.git",
+      engines: ["semgrep", "trivy", "osv-scanner"],
+    });
+
+    expect(activities.runScan).toHaveBeenCalledWith(
+      expect.any(String),
+      ["semgrep", "trivy", "osv-scanner"],
+    );
+  });
 });

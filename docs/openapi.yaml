@@ -523,6 +523,568 @@ paths:
               schema:
                 $ref: "#/components/schemas/PoolStatusResponse"
 
+  /api/v1/scan/{id}/export:
+    get:
+      operationId: exportScanReport
+      summary: Export scan report
+      description: Exports a scan report in the specified format (JSON, Markdown, or HTML).
+      tags: [Scan]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+          description: Scan ID
+        - name: format
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/ExportFormat"
+          description: Export format (defaults to json)
+      responses:
+        "200":
+          description: Exported report
+          content:
+            application/json:
+              schema:
+                type: object
+                description: JSON report (when format=json)
+            text/markdown:
+              schema:
+                type: string
+                description: Markdown report (when format=markdown)
+            text/html:
+              schema:
+                type: string
+                description: HTML report (when format=html)
+        "400":
+          description: Invalid format parameter
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Scan not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /api/v1/github/webhook:
+    post:
+      operationId: handleGithubWebhook
+      summary: Receive GitHub webhook events
+      description: >
+        Receives push and pull_request events from GitHub. Uses X-Hub-Signature-256
+        header for signature verification against the integration's webhook secret.
+        Does not require bearer authentication.
+      tags: [GitHub]
+      parameters:
+        - name: X-GitHub-Event
+          in: header
+          required: true
+          schema:
+            type: string
+          description: GitHub event type (e.g. push, pull_request)
+        - name: X-Hub-Signature-256
+          in: header
+          required: true
+          schema:
+            type: string
+          description: HMAC-SHA256 signature of the request body
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              description: GitHub webhook event payload
+      responses:
+        "200":
+          description: Webhook processed
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [received, event]
+                properties:
+                  received:
+                    type: boolean
+                  event:
+                    type: string
+                  skipped:
+                    type: boolean
+        "400":
+          description: Missing headers or invalid payload
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Invalid webhook signature
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: No integration found for repository
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /api/v1/github/repos:
+    post:
+      operationId: createGithubIntegration
+      summary: Register a repository for webhook integration
+      description: Creates a GitHub integration for the given repository URL and generates a webhook secret.
+      tags: [GitHub]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [repoUrl]
+              properties:
+                repoUrl:
+                  type: string
+                  description: Git repository URL
+                installationId:
+                  type: string
+                  description: GitHub App installation ID (optional)
+      responses:
+        "201":
+          description: Integration created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GithubIntegration"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+    get:
+      operationId: listGithubIntegrations
+      summary: List repository integrations
+      description: Returns all GitHub integrations for the authenticated user.
+      tags: [GitHub]
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: List of integrations
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/GithubIntegrationSummary"
+        "401":
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /api/v1/github/repos/{id}:
+    delete:
+      operationId: deleteGithubIntegration
+      summary: Remove a repository integration
+      description: Deletes a GitHub integration owned by the authenticated user.
+      tags: [GitHub]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+          description: Integration ID
+      responses:
+        "200":
+          description: Integration deleted
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [deleted, id]
+                properties:
+                  deleted:
+                    type: boolean
+                  id:
+                    type: string
+        "401":
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Integration not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /api/v1/schedules:
+    post:
+      operationId: createSchedule
+      summary: Create a scan schedule
+      description: Creates a recurring scan schedule for a repository using a cron expression.
+      tags: [Schedules]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [repoUrl, cronExpression]
+              properties:
+                repoUrl:
+                  type: string
+                  description: Git repository URL (HTTPS or SSH)
+                  pattern: "^(https://|git@)[\\w.\\-/:@]+$"
+                cronExpression:
+                  type: string
+                  description: Five-field cron expression (e.g. "0 2 * * 1")
+                engines:
+                  type: array
+                  items:
+                    type: string
+                  description: Scanner engines to use
+                enabled:
+                  type: boolean
+                  description: Whether the schedule is active (defaults to true)
+      responses:
+        "201":
+          description: Schedule created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Schedule"
+        "400":
+          description: Invalid request or cron expression
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+    get:
+      operationId: listSchedules
+      summary: List scan schedules
+      description: Returns all scan schedules for the authenticated user.
+      tags: [Schedules]
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: List of schedules
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Schedule"
+        "401":
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /api/v1/schedules/{id}:
+    get:
+      operationId: getSchedule
+      summary: Get a scan schedule
+      description: Returns details for a specific schedule owned by the authenticated user.
+      tags: [Schedules]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+          description: Schedule ID
+      responses:
+        "200":
+          description: Schedule details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Schedule"
+        "401":
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Schedule not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+    put:
+      operationId: updateSchedule
+      summary: Update a scan schedule
+      description: Updates a schedule's cron expression, engines, or enabled state.
+      tags: [Schedules]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+          description: Schedule ID
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                cronExpression:
+                  type: string
+                  description: Five-field cron expression
+                engines:
+                  type: array
+                  items:
+                    type: string
+                  description: Scanner engines to use
+                enabled:
+                  type: boolean
+                  description: Whether the schedule is active
+      responses:
+        "200":
+          description: Schedule updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Schedule"
+        "400":
+          description: Invalid cron expression
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Schedule not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+    delete:
+      operationId: deleteSchedule
+      summary: Delete a scan schedule
+      description: Deletes a schedule owned by the authenticated user.
+      tags: [Schedules]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+          description: Schedule ID
+      responses:
+        "200":
+          description: Schedule deleted
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success]
+                properties:
+                  success:
+                    type: boolean
+        "401":
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Schedule not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /api/v1/notifications/settings:
+    get:
+      operationId: getNotificationSettings
+      summary: Get notification preferences
+      description: Returns the authenticated user's notification preferences. Returns defaults if no preferences have been saved.
+      tags: [Notifications]
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Notification settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotificationSettings"
+        "401":
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+    put:
+      operationId: updateNotificationSettings
+      summary: Update notification preferences
+      description: Updates the authenticated user's notification preferences. Creates a record if none exists.
+      tags: [Notifications]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                emailOnScanComplete:
+                  type: boolean
+                  description: Send email when scan completes
+                emailOnHighSeverity:
+                  type: boolean
+                  description: Send email when high/critical findings are detected
+                slackWebhookUrl:
+                  type: string
+                  nullable: true
+                  description: Slack webhook URL for notifications (null to disable)
+      responses:
+        "200":
+          description: Settings updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotificationSettings"
+        "400":
+          description: Invalid request body
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /api/v1/auth/github:
+    get:
+      operationId: githubOAuthAuthorize
+      summary: Start GitHub OAuth flow
+      description: Generates a CSRF state token and redirects the user to GitHub's OAuth authorization page.
+      tags: [Auth]
+      responses:
+        "302":
+          description: Redirect to GitHub authorization URL
+
+  /api/v1/auth/github/callback:
+    get:
+      operationId: githubOAuthCallback
+      summary: GitHub OAuth callback
+      description: >
+        Handles the OAuth callback from GitHub. Exchanges the authorization code for an
+        access token, fetches the user profile, and returns a JWT. Creates a new user or
+        links an existing account as needed.
+      tags: [Auth]
+      parameters:
+        - name: code
+          in: query
+          required: true
+          schema:
+            type: string
+          description: Authorization code from GitHub
+        - name: state
+          in: query
+          required: true
+          schema:
+            type: string
+          description: CSRF state token
+      responses:
+        "200":
+          description: Authentication successful
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [user, token]
+                properties:
+                  user:
+                    type: object
+                    description: Public user profile
+                  token:
+                    type: string
+                    description: JWT access token
+        "201":
+          description: New user created via GitHub
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [user, token]
+                properties:
+                  user:
+                    type: object
+                    description: Public user profile
+                  token:
+                    type: string
+                    description: JWT access token
+        "400":
+          description: Missing code or invalid/expired state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "502":
+          description: Failed to communicate with GitHub API
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
 components:
   schemas:
     ErrorResponse:
@@ -708,6 +1270,100 @@ components:
           type: number
           description: Worker utilization ratio (0-1)
 
+    ExportFormat:
+      type: string
+      enum: [json, markdown, html]
+      default: json
+      description: Report export format
+
+    GithubIntegration:
+      type: object
+      required: [id, repoUrl, webhookSecret, enabled, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        repoUrl:
+          type: string
+        webhookSecret:
+          type: string
+          description: HMAC secret for webhook signature verification (returned only on creation)
+        enabled:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+
+    GithubIntegrationSummary:
+      type: object
+      required: [id, repoUrl, enabled, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        repoUrl:
+          type: string
+        installationId:
+          type: string
+          nullable: true
+        enabled:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+
+    Schedule:
+      type: object
+      required: [id, userId, repoUrl, cronExpression, engines, enabled, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        userId:
+          type: string
+          format: uuid
+        repoUrl:
+          type: string
+        cronExpression:
+          type: string
+          description: Five-field cron expression
+        engines:
+          type: array
+          items:
+            type: string
+          description: Scanner engines to use
+        enabled:
+          type: boolean
+        lastRunAt:
+          type: string
+          format: date-time
+          nullable: true
+        nextRunAt:
+          type: string
+          format: date-time
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    NotificationSettings:
+      type: object
+      required: [emailOnScanComplete, emailOnHighSeverity, slackWebhookUrl]
+      properties:
+        emailOnScanComplete:
+          type: boolean
+          description: Send email when scan completes
+        emailOnHighSeverity:
+          type: boolean
+          description: Send email when high/critical findings are detected
+        slackWebhookUrl:
+          type: string
+          nullable: true
+          description: Slack webhook URL for notifications
+
   securitySchemes:
     bearerAuth:
       type: http
@@ -735,3 +1391,11 @@ tags:
     description: Worker instance management
   - name: Pool
     description: Worker pool monitoring
+  - name: GitHub
+    description: GitHub webhook integration and repository management
+  - name: Schedules
+    description: Recurring scan schedule management
+  - name: Notifications
+    description: Notification preferences
+  - name: Auth
+    description: Authentication and OAuth flows

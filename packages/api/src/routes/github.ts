@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { randomBytes } from "node:crypto";
 import { eq, and } from "drizzle-orm";
+import { z } from "zod";
 import { db } from "../db/index.js";
 import { githubIntegrations } from "../db/schema.js";
 import {
@@ -9,6 +10,11 @@ import {
   handlePullRequestEvent,
 } from "../services/github-service.js";
 import type { PushEventPayload, PullRequestEventPayload } from "../services/github-service.js";
+
+const registerRepoSchema = z.object({
+  repoUrl: z.string({ error: "repoUrl is required" }).min(1, "repoUrl is required"),
+  installationId: z.string().optional(),
+});
 
 const github = new Hono();
 
@@ -84,10 +90,14 @@ github.post("/repos", async (c) => {
     return c.json({ error: "Authentication required", status: 401 }, 401);
   }
 
-  const body = await c.req.json<{ repoUrl?: string; installationId?: string }>();
-  if (!body.repoUrl || typeof body.repoUrl !== "string") {
-    return c.json({ error: "repoUrl is required", status: 400 }, 400);
+  const raw = await c.req.json();
+  const parsed = registerRepoSchema.safeParse(raw);
+  if (!parsed.success) {
+    const msg = parsed.error.issues.map((e) => e.message).join(", ");
+    return c.json({ error: msg, status: 400 }, 400);
   }
+
+  const body = parsed.data;
 
   const webhookSecret = randomBytes(32).toString("hex");
 

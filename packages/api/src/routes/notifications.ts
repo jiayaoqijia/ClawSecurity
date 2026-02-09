@@ -1,9 +1,16 @@
 import { Hono } from "hono";
 import { eq } from "drizzle-orm";
+import { z } from "zod";
 import { db } from "../db/index.js";
 import { notificationPreferences } from "../db/schema.js";
 
 const notifications = new Hono();
+
+const updateNotificationSchema = z.object({
+  emailOnScanComplete: z.boolean({ error: "emailOnScanComplete must be a boolean" }).optional(),
+  emailOnHighSeverity: z.boolean({ error: "emailOnHighSeverity must be a boolean" }).optional(),
+  slackWebhookUrl: z.string().url().nullable().optional(),
+});
 
 notifications.get("/settings", async (c) => {
   const user = c.get("user");
@@ -40,31 +47,14 @@ notifications.put("/settings", async (c) => {
   }
   const userId = user.id;
 
-  const body = await c.req.json<{
-    emailOnScanComplete?: boolean;
-    emailOnHighSeverity?: boolean;
-    slackWebhookUrl?: string | null;
-  }>();
+  const raw = await c.req.json();
+  const parsed = updateNotificationSchema.safeParse(raw);
+  if (!parsed.success) {
+    const msg = parsed.error.issues.map((e) => e.message).join(", ");
+    return c.json({ error: msg, status: 400 }, 400);
+  }
 
-  // Validate boolean fields
-  if (
-    body.emailOnScanComplete !== undefined &&
-    typeof body.emailOnScanComplete !== "boolean"
-  ) {
-    return c.json(
-      { error: "emailOnScanComplete must be a boolean", status: 400 },
-      400,
-    );
-  }
-  if (
-    body.emailOnHighSeverity !== undefined &&
-    typeof body.emailOnHighSeverity !== "boolean"
-  ) {
-    return c.json(
-      { error: "emailOnHighSeverity must be a boolean", status: 400 },
-      400,
-    );
-  }
+  const body = parsed.data;
 
   const [existing] = await db
     .select()

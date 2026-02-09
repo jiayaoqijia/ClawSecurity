@@ -229,3 +229,94 @@ function buildSummary(findings: Finding[]) {
   }
   return summary;
 }
+
+describe("orchestrator edge cases", () => {
+  it("should handle all engines failing gracefully", async () => {
+    const engines = [
+      createFailingEngine("engine1"),
+      createFailingEngine("engine2"),
+      createFailingEngine("engine3"),
+    ];
+
+    const results = await Promise.allSettled(
+      engines.map((e) => e.scan("/tmp/test")),
+    );
+
+    const findings: Finding[] = [];
+    for (const r of results) {
+      if (r.status === "fulfilled") findings.push(...r.value);
+    }
+
+    expect(findings).toHaveLength(0);
+    expect(results.every((r) => r.status === "rejected")).toBe(true);
+  });
+
+  it("should produce empty summary for no findings", () => {
+    const summary = buildSummary([]);
+    expect(summary.critical).toBe(0);
+    expect(summary.high).toBe(0);
+    expect(summary.medium).toBe(0);
+    expect(summary.low).toBe(0);
+    expect(summary.total).toBe(0);
+  });
+
+  it("should not deduplicate findings with different lines", () => {
+    const f1 = makeFinding({ filePath: "src/app.ts", lineNumber: 10, title: "SQL Injection" });
+    const f2 = makeFinding({ filePath: "src/app.ts", lineNumber: 20, title: "SQL Injection" });
+
+    const deduped = deduplicateFindings([f1, f2]);
+    expect(deduped).toHaveLength(2);
+  });
+
+  it("should not deduplicate findings with different files", () => {
+    const f1 = makeFinding({ filePath: "src/a.ts", lineNumber: 10, title: "XSS" });
+    const f2 = makeFinding({ filePath: "src/b.ts", lineNumber: 10, title: "XSS" });
+
+    const deduped = deduplicateFindings([f1, f2]);
+    expect(deduped).toHaveLength(2);
+  });
+
+  it("should normalize titles with special characters for dedup", () => {
+    const f1 = makeFinding({ filePath: "a.ts", lineNumber: 1, title: "SQL-Injection!" });
+    const f2 = makeFinding({ filePath: "a.ts", lineNumber: 1, title: "sql_injection", severity: "high" });
+
+    const deduped = deduplicateFindings([f1, f2]);
+    expect(deduped).toHaveLength(1);
+    // Should keep higher severity
+    expect(deduped[0]!.severity).toBe("high");
+  });
+
+  it("should handle engine returning empty array", async () => {
+    const engine = createMockEngine("empty-engine", []);
+    const findings = await engine.scan("/tmp/test");
+    expect(findings).toEqual([]);
+    expect(engine.scan).toHaveBeenCalledWith("/tmp/test");
+  });
+
+  it("should handle findings with all same severity", () => {
+    const findings = [
+      makeFinding({ severity: "high", ruleId: "R1" }),
+      makeFinding({ severity: "high", ruleId: "R2" }),
+      makeFinding({ severity: "high", ruleId: "R3" }),
+    ];
+
+    const summary = buildSummary(findings);
+    expect(summary.high).toBe(3);
+    expect(summary.total).toBe(3);
+    expect(summary.critical).toBe(0);
+    expect(summary.medium).toBe(0);
+    expect(summary.low).toBe(0);
+  });
+
+  it("should maintain engine call count across allSettled", async () => {
+    const engine = createMockEngine("counted", [makeFinding()]);
+
+    await Promise.allSettled([
+      engine.scan("/tmp/a"),
+      engine.scan("/tmp/b"),
+      engine.scan("/tmp/c"),
+    ]);
+
+    expect(engine.scan).toHaveBeenCalledTimes(3);
+  });
+});

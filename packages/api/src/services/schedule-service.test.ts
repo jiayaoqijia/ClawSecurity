@@ -265,6 +265,41 @@ describe("schedule-service", () => {
       expect(results).toHaveLength(1);
       expect(mockSelect).toHaveBeenCalled();
     });
+
+    it("returns empty array when no schedules are ready", async () => {
+      chainSelect([]);
+
+      const results = await getReadySchedules();
+
+      expect(results).toEqual([]);
+    });
+
+    it("returns multiple ready schedules", async () => {
+      chainSelect([
+        makeRow({ id: "sched-001" }),
+        makeRow({ id: "sched-002" }),
+        makeRow({ id: "sched-003" }),
+      ]);
+
+      const results = await getReadySchedules();
+
+      expect(results).toHaveLength(3);
+      expect(results[0]!.id).toBe("sched-001");
+      expect(results[2]!.id).toBe("sched-003");
+    });
+
+    it("converts dates to ISO strings in returned records", async () => {
+      const row = makeRow({
+        lastRunAt: new Date("2026-01-14T12:00:00.000Z"),
+        nextRunAt: new Date("2026-01-15T00:00:00.000Z"),
+      });
+      chainSelect([row]);
+
+      const results = await getReadySchedules();
+
+      expect(results[0]!.lastRunAt).toBe("2026-01-14T12:00:00.000Z");
+      expect(results[0]!.nextRunAt).toBe("2026-01-15T00:00:00.000Z");
+    });
   });
 
   describe("markScheduleRun", () => {
@@ -274,6 +309,123 @@ describe("schedule-service", () => {
       await markScheduleRun("sched-001", "0 0 * * *");
 
       expect(mockUpdate).toHaveBeenCalled();
+    });
+
+    it("calls update with the schedule id", async () => {
+      const mockWhere = vi.fn().mockResolvedValue(undefined);
+      const mockSet = vi.fn().mockReturnValue({ where: mockWhere });
+      mockUpdate.mockReturnValue({ set: mockSet });
+
+      await markScheduleRun("sched-specific", "30 * * * *");
+
+      expect(mockUpdate).toHaveBeenCalled();
+      expect(mockSet).toHaveBeenCalledWith(
+        expect.objectContaining({
+          lastRunAt: expect.any(Date),
+          nextRunAt: expect.any(Date),
+          updatedAt: expect.any(Date),
+        }),
+      );
+    });
+  });
+
+  describe("computeNextRun - additional", () => {
+    it("handles every-minute cron (* * * * *)", () => {
+      const from = new Date("2026-01-15T12:30:00.000Z");
+      const next = computeNextRun("* * * * *", from);
+      // Should be at least 1 minute forward
+      expect(next.getTime()).toBeGreaterThan(from.getTime());
+      expect(next.getTime() - from.getTime()).toBeLessThanOrEqual(60_000);
+    });
+
+    it("defaults to 1 hour for cron with wrong number of parts", () => {
+      const from = new Date("2026-01-15T12:00:00.000Z");
+
+      // Too few parts
+      const next1 = computeNextRun("0 0", from);
+      expect(next1.getTime() - from.getTime()).toBe(3600_000);
+
+      // Too many parts
+      const next2 = computeNextRun("0 0 * * * *", from);
+      expect(next2.getTime() - from.getTime()).toBe(3600_000);
+    });
+
+    it("handles cron at specific hour in the future today", () => {
+      const from = new Date("2026-01-15T08:00:00.000Z");
+      const next = computeNextRun("0 14 * * *", from);
+      expect(next.getUTCHours()).toBe(14);
+      expect(next.getUTCMinutes()).toBe(0);
+      expect(next.getUTCDate()).toBe(15); // same day
+    });
+
+    it("wraps hour when minute already passed", () => {
+      const from = new Date("2026-01-15T12:45:00.000Z");
+      const next = computeNextRun("30 * * * *", from);
+      expect(next.getUTCMinutes()).toBe(30);
+      expect(next.getUTCHours()).toBe(13); // next hour
+    });
+
+    it("defaults to empty string for null cron expression", () => {
+      const from = new Date("2026-01-15T12:00:00.000Z");
+      const next = computeNextRun("", from);
+      expect(next.getTime() - from.getTime()).toBe(3600_000);
+    });
+  });
+
+  describe("createSchedule - additional", () => {
+    it("creates a schedule with enabled=false", async () => {
+      const row = makeRow({ enabled: false });
+      chainInsert([row]);
+
+      const result = await createSchedule({
+        userId: "user-001",
+        repoUrl: "https://github.com/test/repo",
+        cronExpression: "0 0 * * *",
+        enabled: false,
+      });
+
+      expect(result.enabled).toBe(false);
+    });
+  });
+
+  describe("updateSchedule - additional", () => {
+    it("preserves existing cron when not updating cron", async () => {
+      chainSelectOnce([makeRow()]);
+      const updatedRow = makeRow({ engines: ["trivy"] });
+      chainUpdate([updatedRow]);
+
+      const result = await updateSchedule("sched-001", "user-001", {
+        engines: ["trivy"],
+      });
+
+      expect(result).not.toBeNull();
+      expect(result!.cronExpression).toBe("0 0 * * *");
+    });
+  });
+
+  describe("toRecord edge cases", () => {
+    it("uses default engines when row engines is null", async () => {
+      chainSelect([makeRow({ engines: null })]);
+
+      const result = await getSchedule("sched-001");
+
+      expect(result!.engines).toEqual(["semgrep", "trivy", "osv-scanner"]);
+    });
+
+    it("handles null lastRunAt", async () => {
+      chainSelect([makeRow({ lastRunAt: null })]);
+
+      const result = await getSchedule("sched-001");
+
+      expect(result!.lastRunAt).toBeNull();
+    });
+
+    it("handles null createdAt", async () => {
+      chainSelect([makeRow({ createdAt: null })]);
+
+      const result = await getSchedule("sched-001");
+
+      expect(result!.createdAt).toBe("");
     });
   });
 });
