@@ -2,6 +2,9 @@ import { Hono } from "hono";
 import {
   createUser,
   findByEmail,
+  findByGitHubId,
+  createGitHubUser,
+  linkGitHubAccount,
   validatePassword,
   createApiKey,
   deleteApiKey,
@@ -9,6 +12,12 @@ import {
   toPublicUser,
 } from "../services/user-service.js";
 import { signToken, requireAuth } from "../middleware/auth.js";
+import {
+  generateState,
+  getAuthorizationUrl,
+  exchangeCodeForToken,
+  getGitHubUser,
+} from "../services/github-oauth.js";
 
 const auth = new Hono();
 
@@ -141,6 +150,87 @@ auth.delete("/api-keys/:id", requireAuth, async (c) => {
   }
 
   return c.json({ ok: true });
+});
+
+// In-memory state store for CSRF protection (short-lived)
+const oauthStates = new Map<string, number>();
+
+function cleanExpiredStates(): void {
+  const now = Date.now();
+  for (const [key, ts] of oauthStates) {
+    if (now - ts > 10 * 60 * 1000) oauthStates.delete(key);
+  }
+}
+
+// GET /github - Redirect to GitHub OAuth authorization
+auth.get("/github", (c) => {
+  cleanExpiredStates();
+  const state = generateState();
+  oauthStates.set(state, Date.now());
+
+  const url = getAuthorizationUrl(state);
+  return c.redirect(url);
+});
+
+// GET /github/callback - Handle GitHub OAuth callback
+auth.get("/github/callback", async (c) => {
+  const code = c.req.query("code");
+  const state = c.req.query("state");
+
+  if (!code || typeof code !== "string") {
+    return c.json({ error: "Missing code parameter", status: 400 }, 400);
+  }
+  if (!state || !oauthStates.has(state)) {
+    return c.json({ error: "Invalid or expired state parameter", status: 400 }, 400);
+  }
+
+  oauthStates.delete(state);
+
+  let accessToken: string;
+  try {
+    accessToken = await exchangeCodeForToken(code);
+  } catch {
+    return c.json({ error: "Failed to exchange code for token", status: 502 }, 502);
+  }
+
+  let ghUser: Awaited<ReturnType<typeof getGitHubUser>>;
+  try {
+    ghUser = await getGitHubUser(accessToken);
+  } catch {
+    return c.json({ error: "Failed to fetch GitHub user profile", status: 502 }, 502);
+  }
+
+  if (!ghUser.email) {
+    return c.json({ error: "GitHub account has no verified email", status: 400 }, 400);
+  }
+
+  const githubIdStr = String(ghUser.id);
+
+  // Check if user already exists by GitHub ID
+  let existingUser = await findByGitHubId(githubIdStr);
+  if (existingUser) {
+    const token = await signToken(existingUser.id);
+    return c.json({ user: toPublicUser(existingUser), token });
+  }
+
+  // Check if user exists by email - link GitHub account
+  existingUser = await findByEmail(ghUser.email);
+  if (existingUser) {
+    await linkGitHubAccount(existingUser.id, githubIdStr, ghUser.avatar_url);
+    const token = await signToken(existingUser.id);
+    return c.json({ user: toPublicUser(existingUser), token });
+  }
+
+  // Create new user with GitHub profile
+  const newUser = await createGitHubUser({
+    email: ghUser.email,
+    name: ghUser.name ?? ghUser.login,
+    githubId: githubIdStr,
+    avatarUrl: ghUser.avatar_url,
+  });
+
+  const token = await signToken(newUser.id);
+  return c.json({ user: newUser, token }, 201);
 });
 
 export { auth };

@@ -10,6 +10,9 @@ import { webhooks } from "./routes/webhooks.js";
 import { workers } from "./routes/workers.js";
 import { pool } from "./routes/pool.js";
 import { auth } from "./routes/auth.js";
+import { github } from "./routes/github.js";
+import { notifications } from "./routes/notifications.js";
+import { schedules } from "./routes/schedules.js";
 import { attachWebSocketServer } from "./ws/stream.js";
 import { requestIdMiddleware } from "./middleware/request-id.js";
 import { logger } from "./observability/logger.js";
@@ -59,6 +62,9 @@ app.route("/api/v1/billing", billing);
 app.route("/api/v1/webhooks", webhooks);
 app.route("/api/v1/workers", workers);
 app.route("/api/v1/pool", pool);
+app.route("/api/v1/github", github);
+app.route("/api/v1/notifications", notifications);
+app.route("/api/v1/schedules", schedules);
 
 // Start server
 const port = parseInt(process.env["PORT"] ?? "3001", 10);

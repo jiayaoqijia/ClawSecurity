@@ -8,4 +8,7 @@ export {
   users,
   apiKeys,
   auditLogs,
+  githubIntegrations,
+  notificationPreferences,
+  schedules,
 } from "@clawsec/shared";

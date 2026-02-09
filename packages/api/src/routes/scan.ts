@@ -2,6 +2,11 @@ import { Hono } from "hono";
 import type { ScanRequest } from "@clawsec/shared";
 import { createScan, getScan, getScanFindings } from "../services/scan-service.js";
 import { logAuditAction } from "../services/audit-service.js";
+import {
+  generateJsonReport,
+  generateMarkdownReport,
+  generateHtmlReport,
+} from "../services/report-service.js";
 
 const scan = new Hono();
 
@@ -52,6 +57,34 @@ scan.get("/:id/findings", async (c) => {
   });
 
   return c.json(results);
+});
+
+scan.get("/:id/export", async (c) => {
+  const id = c.req.param("id");
+  const format = c.req.query("format") ?? "json";
+
+  if (!["json", "markdown", "html"].includes(format)) {
+    return c.json({ error: "Invalid format. Use json, markdown, or html", status: 400 }, 400);
+  }
+
+  if (format === "json") {
+    const report = await generateJsonReport(id);
+    if (!report) return c.json({ error: "Scan not found", status: 404 }, 404);
+    return c.json(report);
+  }
+
+  if (format === "markdown") {
+    const report = await generateMarkdownReport(id);
+    if (!report) return c.json({ error: "Scan not found", status: 404 }, 404);
+    c.header("Content-Type", "text/markdown; charset=utf-8");
+    return c.body(report);
+  }
+
+  // html
+  const report = await generateHtmlReport(id);
+  if (!report) return c.json({ error: "Scan not found", status: 404 }, 404);
+  c.header("Content-Type", "text/html; charset=utf-8");
+  return c.body(report);
 });
 
 export { scan };

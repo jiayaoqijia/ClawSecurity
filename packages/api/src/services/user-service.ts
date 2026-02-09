@@ -158,6 +158,51 @@ export async function listApiKeys(userId: string): Promise<ApiKeyRecord[]> {
   }));
 }
 
+export async function findByGitHubId(githubId: string) {
+  const [user] = await db
+    .select()
+    .from(users)
+    .where(eq(users.githubId, githubId));
+  return user ?? null;
+}
+
+export interface CreateGitHubUserInput {
+  email: string;
+  name: string | null;
+  githubId: string;
+  avatarUrl: string | null;
+}
+
+export async function createGitHubUser(input: CreateGitHubUserInput): Promise<UserRecord> {
+  // GitHub users get a random password hash since they authenticate via OAuth
+  const passwordHash = await hash(randomBytes(32).toString("hex"), BCRYPT_ROUNDS);
+
+  const [user] = await db
+    .insert(users)
+    .values({
+      email: input.email.toLowerCase().trim(),
+      passwordHash,
+      name: input.name,
+      githubId: input.githubId,
+      avatarUrl: input.avatarUrl,
+    })
+    .returning();
+
+  if (!user) throw new Error("Failed to create GitHub user");
+  return toUserRecord(user);
+}
+
+export async function linkGitHubAccount(
+  userId: string,
+  githubId: string,
+  avatarUrl: string | null,
+): Promise<void> {
+  await db
+    .update(users)
+    .set({ githubId, avatarUrl })
+    .where(eq(users.id, userId));
+}
+
 export function toPublicUser(user: typeof users.$inferSelect): UserRecord {
   return toUserRecord(user);
 }

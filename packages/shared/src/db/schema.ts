@@ -77,6 +77,8 @@ export const users = pgTable("users", {
   name: text("name"),
   role: text("role").notNull().default("user"),
   apiKey: text("api_key"),
+  githubId: text("github_id").unique(),
+  avatarUrl: text("avatar_url"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
@@ -102,4 +104,44 @@ export const auditLogs = pgTable("audit_logs", {
   ipAddress: text("ip_address"),
   userAgent: text("user_agent"),
   createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const githubIntegrations = pgTable("github_integrations", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: uuid("user_id")
+    .notNull()
+    .references(() => users.id),
+  repoUrl: text("repo_url").notNull(),
+  webhookSecret: text("webhook_secret").notNull(),
+  installationId: text("installation_id"),
+  enabled: boolean("enabled").notNull().default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const schedules = pgTable("schedules", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: uuid("user_id")
+    .notNull()
+    .references(() => users.id),
+  repoUrl: text("repo_url").notNull(),
+  cronExpression: text("cron_expression").notNull(),
+  engines: text("engines").array().notNull(),
+  enabled: boolean("enabled").notNull().default(true),
+  lastRunAt: timestamp("last_run_at"),
+  nextRunAt: timestamp("next_run_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const notificationPreferences = pgTable("notification_preferences", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: uuid("user_id")
+    .notNull()
+    .references(() => users.id),
+  emailOnScanComplete: boolean("email_on_scan_complete").notNull().default(true),
+  emailOnHighSeverity: boolean("email_on_high_severity").notNull().default(true),
+  slackWebhookUrl: text("slack_webhook_url"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
 });
