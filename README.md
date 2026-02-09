@@ -32,20 +32,20 @@ Web Dashboard (Next.js)  -->  Queen API (Hono)  -->  Worker Pool (Claude Code)
 
 ## Current Status
 
-**Phases 1-7 complete.** All packages built, tested, and integrated end-to-end.
+**Phases 1-8 complete.** All packages built, tested, and integrated end-to-end.
 
 | Package | Purpose | Tests |
 |---------|---------|-------|
-| `@clawsec/shared` | DB schema (Drizzle), types, migrations | 21 |
+| `@clawsec/shared` | DB schema (Drizzle), types, migrations | 32 |
 | `@clawsec/scanner` | Semgrep, Trivy, osv-scanner + 12 custom rules | 66 |
 | `@clawsec/fixer` | Patch generation, verification, LOC pricing, redactor | 74 |
 | `@clawsec/payment` | Stripe Meters + USDC escrow on Base L2 | 38 |
-| `@clawsec/api` | Hono REST API + auth + GitHub + schedules + notifications | 348 |
+| `@clawsec/api` | Hono REST API + auth + GitHub + schedules + notifications | 386 |
 | `@clawsec/worker` | Temporal workflows + E2B sandbox + scheduled scans | 58 |
-| `@clawsec/cli` | `clawsec scan/fix/report` CLI commands | 23 |
-| **Total** | | **628** |
+| `@clawsec/cli` | `clawsec scan/fix/report/schedule/integration/settings` | 46 |
+| **Total** | | **700** |
 
-**Dashboard** (`apps/web`): Next.js 16 + shadcn/ui, dark-mode-first. Pages: Dashboard, Scans, Scan Detail, Fixes, Fix Preview (react-diff-viewer), Monitor (Xterm.js), Billing. API client with WebSocket streaming, OWASP radar chart, loading skeletons, error boundaries.
+**Dashboard** (`apps/web`): Next.js 16 + shadcn/ui, dark-mode-first. Pages: Dashboard, Scans, Scan Detail, Fixes, Fix Preview (react-diff-viewer), Monitor (Xterm.js), Billing, Integrations (GitHub repos), Schedules (cron scans), Settings (notifications). API client with WebSocket streaming, OWASP radar chart, loading skeletons, error boundaries.
 
 **Payment** (`apps/web`): Stripe Checkout flow with success/cancel pages. Wagmi/Viem wallet connection for USDC on Base L2 with approve + deposit escrow flow. Billing dashboard with stats, payment history, method filters, CSV export.
 
@@ -86,7 +86,7 @@ Web Dashboard (Next.js)  -->  Queen API (Hono)  -->  Worker Pool (Claude Code)
 | Payment (crypto) | USDC escrow on Base L2 (Foundry + Viem) |
 | Auth | JWT (jose) + API keys + bcryptjs |
 | Observability | Pino logging + Prometheus (prom-client) |
-| Testing | Vitest (628 tests) |
+| Testing | Vitest (700 tests) |
 | CLI | Commander.js (`clawsec` binary) |
 | CI/CD | GitHub Actions |
 | Containers | Docker + Docker Compose |
@@ -95,7 +95,7 @@ Web Dashboard (Next.js)  -->  Queen API (Hono)  -->  Worker Pool (Claude Code)
 
 ```
 clawsecurity/
-├── apps/web/              # Next.js dashboard (8 pages, 14+ components)
+├── apps/web/              # Next.js dashboard (11 pages, 14+ components)
 ├── packages/
 │   ├── api/               # Hono API server (routes, auth, observability, middleware)
 │   ├── scanner/           # Scanner orchestrator (3 engines + 12 custom rules)
@@ -118,7 +118,7 @@ clawsecurity/
 pnpm install
 pnpm dev        # API server (port 3001)
 pnpm dev:web    # Frontend (port 3000)
-pnpm test       # Run all 628 tests
+pnpm test       # Run all 700 tests
 pnpm check      # Type-check all packages
 ```
 
