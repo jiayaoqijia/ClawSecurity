@@ -50,6 +50,25 @@
 | **GitHub Advisory DB** | [github.com/advisories](https://github.com/advisories) | Most up-to-date package vulnerability source |
 | **Trickest CVE** | [trickest/cve](https://github.com/trickest/cve) | Auto-aggregated CVEs with PoCs. 7.5k stars |
 | **OWASP Top 10 for LLMs** | [owasp.org](https://owasp.org/www-project-top-10-for-large-language-model-applications/) | Rulebook for agent-specific vulnerabilities |
+| **Anthropic Red Team Zero-Days** | [red.anthropic.com](https://red.anthropic.com/2026/zero-days/) | 500+ high-severity zero-days discovered by Claude in open-source |
+
+### D.1 Anthropic Zero-Day Intelligence Feed
+
+Anthropic's red team disclosed 500+ high-severity zero-day vulnerabilities discovered by Claude Opus 4.6 in open-source software. These represent a new class of AI-discovered vulnerabilities that traditional fuzzers miss.
+
+**Known Vulnerability Patterns (sourced from Anthropic disclosure):**
+
+| Target | Vuln Type | Pattern | Detection Rule |
+|--------|-----------|---------|----------------|
+| **GhostScript** | Stack bounds check bypass | Incomplete fix propagation -- patch applied in `gstype1.c` but missing in `gdevpsfx.c` | `incomplete-bounds-fix`: Detect functions with sibling implementations missing matching bounds checks |
+| **OpenSC** | Buffer overflow | Successive `strcat` on fixed 4096-byte buffer without length validation | `unsafe-strcat-chain`: Flag consecutive `strcat` calls without `sizeof`/`strlen` guards |
+| **CGIF** | LZW compression buffer overflow | Assumption that compressed output ≤ input size; LZW dictionary resets cause expansion | `compression-size-assumption`: Flag buffers sized to input when output uses variable-length encoding |
+
+**Key Insight for ClawSecurity Rules:**
+- These patterns survive 100% code coverage by fuzzers -- they require semantic understanding
+- Our custom Semgrep rules should encode these patterns for proactive detection
+- The desktop agent's real-time file watcher can flag these patterns as code is written
+- Anthropic recommends shorter disclosure windows (< 90 days) due to AI discovery speed
 
 ### E. Code Remediation Engines
 
@@ -240,7 +259,243 @@ ClawSecurity integrates with OpenClaw at three levels:
 
 ---
 
-## 5. Tech Stack Summary
+## 5. Desktop Agent (ClawSec Guard)
+
+### 5.1 Overview
+
+A lightweight local security daemon for macOS and Linux that continuously monitors AI agent activity, scans code changes in real-time, and syncs findings to the ClawSecurity cloud platform. Think CrowdStrike for AI agents.
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│  ClawSec Guard (Tauri -- Rust + WebView)                    │
+│                                                             │
+│  ┌────────────┐  ┌─────────────┐  ┌───────────────┐        │
+│  │ File       │  │ Process     │  │ Network       │        │
+│  │ Watcher    │  │ Monitor     │  │ Inspector     │        │
+│  │ (notify)   │  │ (/proc,     │  │ (eBPF/        │        │
+│  │            │  │  sysctl)    │  │  NW Extension)│        │
+│  └─────┬──────┘  └──────┬──────┘  └───────┬───────┘        │
+│        └────────────────┼─────────────────┘                │
+│                  ┌──────▼──────┐                            │
+│                  │ Scan Engine │  (bundled Semgrep rules    │
+│                  │ + Anthropic │   + Anthropic zero-day     │
+│                  │ Zero-Day DB │   patterns)                │
+│                  └──────┬──────┘                            │
+│                  ┌──────▼──────┐                            │
+│                  │ Alert Hub   │  (SQLite offline-first,    │
+│                  │ + Local DB  │   delta sync to cloud)     │
+│                  └──────┬──────┘                            │
+│                  ┌──────▼──────┐                            │
+│                  │ Menubar App │  (system tray icon,        │
+│                  │ + Dashboard │   WebView mini-dashboard)  │
+│                  └─────────────┘                            │
+└──────────────────────┬──────────────────────────────────────┘
+                       │ Sync (WebSocket + REST)
+                       │ Same JWT auth / API keys
+                       │ Same @clawsec/shared types
+                       ▼
+              ClawSec Cloud API (existing)
+```
+
+### 5.2 Platform Support
+
+| Platform | Priority | Technology | Distribution |
+|----------|----------|------------|-------------|
+| **macOS** | P0 | Tauri 2 (Rust + WebView2) | Homebrew + DMG |
+| **Linux** | P0 | Tauri 2 (Rust + WebView2) | apt/rpm/snap/Homebrew |
+| **Windows** | P1 | Tauri 2 (same codebase) | winget + MSI |
+| **iOS** | P2 | Swift (dashboard + alerts only) | App Store |
+| **Android** | P3 | Kotlin (dashboard + alerts only) | Play Store |
+
+### 5.3 Core Modules
+
+#### Module 1: File Watcher (Rust -- `notify` crate)
+- Watch project directories via inotify (Linux) / kqueue (macOS) / ReadDirectoryChanges (Windows)
+- Auto-scan modified files against bundled Semgrep rules + Anthropic zero-day patterns
+- Pre-commit hook integration: block commits with critical findings
+- Secret detection: flag `.env` files, hardcoded API keys, tokens
+- Configurable watch paths and ignore patterns (`.clawsecignore`)
+
+#### Module 2: Agent Process Monitor (Rust)
+- Track child processes spawned by OpenClaw agents
+- Flag dangerous operations: `rm -rf`, `curl | bash`, `chmod 777`, privilege escalation
+- Sandbox scoring: rate agent behavior as safe / suspicious / malicious
+- Kill switch: terminate runaway agents exceeding CPU/memory/network thresholds
+- Audit log: record all agent-initiated system calls with timestamps
+
+#### Module 3: Network Inspector (Rust)
+- Monitor outbound connections from agent processes
+- Flag data exfiltration (large uploads to unknown hosts)
+- Detect C2 patterns (periodic beaconing, DNS tunneling)
+- Domain reputation checking against threat intelligence feeds
+- TLS certificate pinning validation for known-good endpoints
+
+#### Module 4: Skill/Plugin Scanner (Rust + TypeScript)
+- Scan installed OpenClaw skills before execution
+- Static analysis for backdoors, obfuscated code, `eval()`, dynamic imports
+- Dependency audit: check npm/pip deps against OSV + GitHub Advisory DB
+- Trust scoring: verified publisher vs unknown
+- Quarantine untrusted skills until manual approval
+
+#### Module 5: Rule Update Engine
+- Pull latest Semgrep rules from ClawSec cloud API
+- Delta updates: only download new/modified rules
+- Anthropic zero-day pattern feed: new patterns as Anthropic discloses
+- Offline fallback: bundled baseline ruleset works without connectivity
+- Version pinning: lock to specific rule version per project
+
+### 5.4 Integration with Cloud Platform
+
+| Cloud Component | Desktop Reuse |
+|----------------|---------------|
+| `@clawsec/shared` | Same TypeScript types for findings, scans, fixes |
+| `@clawsec/scanner` | Same 12+ custom Semgrep rules, same engine orchestration |
+| `@clawsec/fixer` | Same patch generation -- fix locally, not just in cloud |
+| `@clawsec/payment` | Same Stripe/USDC flow for Pro upgrades |
+| `docs/openapi.yaml` | Desktop agent is another API client |
+| OTEL tracing | Desktop spans flow into same collector |
+| JWT / API keys | Same auth system, same user account |
+
+**Unified Finding Feed:**
+Desktop findings sync to the same `findings` table with `source` field:
+- `source: "cloud"` -- CI/cloud scan
+- `source: "desktop-watcher"` -- real-time file change detection
+- `source: "desktop-process"` -- agent behavior alert
+- `source: "desktop-network"` -- network anomaly
+
+The existing dashboard, OWASP radar chart, severity filters all work unchanged.
+
+### 5.5 Local Storage (SQLite)
+
+Offline-first architecture using SQLite for local finding cache:
+
+```sql
+-- Mirrors cloud schema, adds sync metadata
+CREATE TABLE local_findings (
+  id TEXT PRIMARY KEY,
+  scan_id TEXT,
+  source TEXT NOT NULL,           -- 'watcher', 'process', 'network', 'skill'
+  engine TEXT NOT NULL,
+  rule_id TEXT NOT NULL,
+  severity TEXT NOT NULL,
+  file_path TEXT NOT NULL,
+  line_number INTEGER,
+  title TEXT NOT NULL,
+  description TEXT,
+  synced_at TIMESTAMP,            -- NULL = not yet synced
+  dismissed BOOLEAN DEFAULT FALSE
+);
+
+CREATE TABLE agent_activity_log (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  timestamp TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  agent_name TEXT,
+  pid INTEGER,
+  action TEXT NOT NULL,            -- 'spawn', 'file_write', 'network', 'exec'
+  target TEXT,                     -- file path, URL, command
+  risk_score REAL,                 -- 0.0 - 1.0
+  blocked BOOLEAN DEFAULT FALSE
+);
+
+CREATE TABLE rule_versions (
+  rule_id TEXT PRIMARY KEY,
+  version TEXT NOT NULL,
+  content TEXT NOT NULL,
+  updated_at TIMESTAMP
+);
+```
+
+### 5.6 Monetization
+
+| Tier | Price | Features |
+|------|-------|----------|
+| **Free** | $0 | File watcher, basic scans, 3 projects, local-only |
+| **Pro** | $9/mo | Real-time process/network monitoring, unlimited projects, cloud sync, auto-fix at $0.01/LOC |
+| **Team** | $29/mo/seat | Central dashboard, policy enforcement, audit logs, SSO, shared rule sets |
+| **Enterprise** | Custom | On-prem rule server, custom detection rules, SLA, dedicated support |
+
+### 5.7 Desktop Project Structure
+
+```
+apps/desktop/
+├── src-tauri/                    # Rust backend
+│   ├── src/
+│   │   ├── main.rs               # Tauri entry point
+│   │   ├── watcher.rs            # File system watcher (notify crate)
+│   │   ├── process_monitor.rs    # Agent process tracker
+│   │   ├── network_inspector.rs  # Outbound connection monitor
+│   │   ├── scanner.rs            # Local scan engine (shells out to semgrep)
+│   │   ├── skill_scanner.rs      # OpenClaw skill auditor
+│   │   ├── db.rs                 # SQLite operations (rusqlite)
+│   │   ├── sync.rs               # Cloud sync engine (delta upload)
+│   │   ├── rules.rs              # Rule update manager
+│   │   ├── tray.rs               # System tray icon + menu
+│   │   └── commands.rs           # Tauri IPC commands
+│   ├── Cargo.toml
+│   └── tauri.conf.json
+├── src/                          # TypeScript frontend (WebView)
+│   ├── App.tsx                   # Main dashboard
+│   ├── pages/
+│   │   ├── Dashboard.tsx         # Security score + live activity
+│   │   ├── Findings.tsx          # Local findings list
+│   │   ├── Activity.tsx          # Agent activity audit log
+│   │   ├── Settings.tsx          # Watch paths, thresholds, cloud sync
+│   │   └── Rules.tsx             # Installed rules + update status
+│   ├── components/               # Reuses shadcn/ui from apps/web
+│   └── lib/
+│       ├── api.ts                # Tauri IPC bridge
+│       └── store.ts              # Local state (zustand)
+├── package.json
+└── vite.config.ts
+```
+
+### 5.8 Anthropic Zero-Day Rule Integration
+
+The desktop agent ships with detection rules derived from Anthropic's disclosed zero-day patterns:
+
+```yaml
+# rules/anthropic-zero-days.yml
+rules:
+  - id: clawsec-azd-001-incomplete-bounds-fix
+    pattern: |
+      strncpy($BUF, $SRC, $LEN);
+      ...
+      // Missing: bounds check on sibling function
+    message: "Potential incomplete bounds fix -- check sibling implementations"
+    severity: HIGH
+    metadata:
+      source: "Anthropic Red Team 2026"
+      reference: "GhostScript Type 1 charstring bounds bypass"
+
+  - id: clawsec-azd-002-unsafe-strcat-chain
+    patterns:
+      - pattern: |
+          strcat($BUF, $A);
+          ...
+          strcat($BUF, $B);
+      - pattern-not: |
+          if (strlen($BUF) + strlen($A) < sizeof($BUF))
+    message: "Successive strcat without length validation -- buffer overflow risk"
+    severity: CRITICAL
+    metadata:
+      source: "Anthropic Red Team 2026"
+      reference: "OpenSC buffer overflow via strcat chain"
+
+  - id: clawsec-azd-003-compression-size-assumption
+    pattern: |
+      $BUF = malloc($INPUT_SIZE);
+      ...
+      $COMPRESS_FUNC(..., $BUF, ...);
+    message: "Buffer sized to input length for compression output -- LZW/deflate can expand"
+    severity: HIGH
+    metadata:
+      source: "Anthropic Red Team 2026"
+      reference: "CGIF LZW compression buffer overflow"
+```
+
+---
+
+## 6. Tech Stack Summary
 
 | Layer | Technology | Why |
 |-------|-----------|-----|
