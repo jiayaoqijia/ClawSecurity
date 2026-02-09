@@ -310,4 +310,115 @@ describe("MemoryRateLimitStore", () => {
     const result = await store.get("test");
     expect(result).toBeNull();
   });
+
+  it("increments count for existing non-expired entries", async () => {
+    const store = new MemoryRateLimitStore(60_000);
+    const r1 = await store.increment("key", 60_000);
+    expect(r1.count).toBe(1);
+
+    const r2 = await store.increment("key", 60_000);
+    expect(r2.count).toBe(2);
+
+    const r3 = await store.increment("key", 60_000);
+    expect(r3.count).toBe(3);
+
+    // resetAt should remain the same across increments
+    expect(r1.resetAt).toBe(r2.resetAt);
+    expect(r2.resetAt).toBe(r3.resetAt);
+    store.destroy();
+  });
+
+  it("resets count after window expires on increment", async () => {
+    const store = new MemoryRateLimitStore(1000);
+    const r1 = await store.increment("key", 1000);
+    expect(r1.count).toBe(1);
+
+    vi.advanceTimersByTime(1100);
+
+    const r2 = await store.increment("key", 1000);
+    expect(r2.count).toBe(1);
+    // New resetAt should be later than original
+    expect(r2.resetAt).toBeGreaterThan(r1.resetAt);
+    store.destroy();
+  });
+});
+
+describe("RedisRateLimitStore edge cases", () => {
+  function createMockRedis(): RedisLike & { data: Map<string, string> } {
+    const data = new Map<string, string>();
+    return {
+      data,
+      get: vi.fn(async (key: string) => data.get(key) ?? null),
+      set: vi.fn(async (key: string, value: string) => {
+        data.set(key, value);
+        return "OK";
+      }),
+    };
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("uses custom prefix for Redis keys", async () => {
+    const redis = createMockRedis();
+    const store = new RedisRateLimitStore(redis, 60_000, "custom:");
+
+    await store.increment("1.2.3.4", 60_000);
+    expect(redis.set).toHaveBeenCalledWith(
+      "custom:1.2.3.4",
+      expect.any(String),
+      "EX",
+      expect.any(Number),
+    );
+  });
+
+  it("returns null for expired entries from Redis", async () => {
+    const redis = createMockRedis();
+    const store = new RedisRateLimitStore(redis, 1000);
+
+    // Manually insert an expired entry into Redis mock
+    const expiredEntry = JSON.stringify({
+      count: 5,
+      resetAt: Date.now() - 1000,
+    });
+    redis.data.set("rl:1.2.3.4", expiredEntry);
+
+    const result = await store.get("1.2.3.4");
+    expect(result).toBeNull();
+  });
+
+  it("returns valid entry from Redis when not expired", async () => {
+    const redis = createMockRedis();
+    const store = new RedisRateLimitStore(redis, 60_000);
+
+    const validEntry = JSON.stringify({
+      count: 3,
+      resetAt: Date.now() + 30_000,
+    });
+    redis.data.set("rl:test-ip", validEntry);
+
+    const result = await store.get("test-ip");
+    expect(result).not.toBeNull();
+    expect(result!.count).toBe(3);
+  });
+
+  it("creates new entry when Redis has expired data on increment", async () => {
+    const redis = createMockRedis();
+    const store = new RedisRateLimitStore(redis, 60_000);
+
+    // Insert expired data
+    const expiredEntry = JSON.stringify({
+      count: 10,
+      resetAt: Date.now() - 5000,
+    });
+    redis.data.set("rl:test-ip", expiredEntry);
+
+    const result = await store.increment("test-ip", 60_000);
+    expect(result.count).toBe(1); // Should start fresh
+  });
 });

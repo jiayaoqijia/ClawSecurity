@@ -152,5 +152,78 @@ describe("webhooks routes", () => {
       const body = await res.json();
       expect(body.error).toBe("Webhook verification failed");
     });
+
+    it("returns 400 for empty body with valid signature header", async () => {
+      vi.mocked(handleWebhook).mockImplementation(() => {
+        throw new Error("No webhook payload");
+      });
+
+      const res = await app.request("/api/v1/webhooks/stripe", {
+        method: "POST",
+        body: "",
+        headers: { "stripe-signature": "sig_test_empty" },
+      });
+
+      expect(res.status).toBe(400);
+      const body = await res.json();
+      expect(body.error).toBe("Webhook verification failed");
+    });
+
+    it("returns 400 when handleWebhook throws non-Error object", async () => {
+      vi.mocked(handleWebhook).mockImplementation(() => {
+        throw "string-error";
+      });
+
+      const res = await app.request("/api/v1/webhooks/stripe", {
+        method: "POST",
+        body: "body",
+        headers: { "stripe-signature": "sig_test_nonobj" },
+      });
+
+      expect(res.status).toBe(400);
+    });
+
+    it("handles DB update failure after successful webhook verification", async () => {
+      vi.mocked(handleWebhook).mockReturnValue({
+        event: "checkout.session.completed",
+        fixId: "fix-db-fail",
+        status: "completed",
+      });
+
+      const mockSet = vi.fn().mockReturnThis();
+      const mockWhere = vi.fn().mockRejectedValue(new Error("DB write error"));
+      vi.mocked(db.update).mockReturnValue({
+        set: mockSet,
+        where: mockWhere,
+      } as never);
+
+      const res = await app.request("/api/v1/webhooks/stripe", {
+        method: "POST",
+        body: "webhook-body",
+        headers: { "stripe-signature": "sig_test_db_fail" },
+      });
+
+      // The DB error is caught by the same try/catch, returning 400
+      expect(res.status).toBe(400);
+      const body = await res.json();
+      expect(body.error).toBe("Webhook verification failed");
+    });
+
+    it("passes raw body text and signature to handleWebhook", async () => {
+      vi.mocked(handleWebhook).mockReturnValue({
+        event: "checkout.session.completed",
+        fixId: null,
+        status: "completed",
+      });
+
+      const rawBody = '{"type":"checkout.session.completed","data":{}}';
+      await app.request("/api/v1/webhooks/stripe", {
+        method: "POST",
+        body: rawBody,
+        headers: { "stripe-signature": "sig_exact_test" },
+      });
+
+      expect(handleWebhook).toHaveBeenCalledWith(rawBody, "sig_exact_test");
+    });
   });
 });

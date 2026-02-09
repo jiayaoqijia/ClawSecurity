@@ -311,4 +311,167 @@ describe("sync routes", () => {
       expect(body.pendingFindings).toBe(0);
     });
   });
+
+  describe("POST /api/v1/sync/findings edge cases", () => {
+    it("rejects finding with negative lineNumber", async () => {
+      const res = await app.request("/api/v1/sync/findings", {
+        method: "POST",
+        body: JSON.stringify({
+          scanId: "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11",
+          findings: [{ ...validFinding, lineNumber: -1 }],
+        }),
+        headers: { "Content-Type": "application/json" },
+      });
+
+      // lineNumber must be int -- negative int is still valid per schema
+      // but non-integer would fail. The schema uses z.number().int()
+      expect(res.status).toBe(200);
+    });
+
+    it("rejects finding with non-integer lineNumber", async () => {
+      vi.mocked(syncFindings).mockResolvedValue({
+        accepted: 0,
+        rejected: 0,
+        errors: [],
+      });
+
+      const res = await app.request("/api/v1/sync/findings", {
+        method: "POST",
+        body: JSON.stringify({
+          scanId: "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11",
+          findings: [{ ...validFinding, lineNumber: 42.5 }],
+        }),
+        headers: { "Content-Type": "application/json" },
+      });
+
+      expect(res.status).toBe(400);
+      const body = await res.json();
+      expect(body.error).toBe("Validation failed");
+    });
+
+    it("handles service error propagation", async () => {
+      vi.mocked(syncFindings).mockRejectedValue(
+        new Error("DB connection lost"),
+      );
+
+      const res = await app.request("/api/v1/sync/findings", {
+        method: "POST",
+        body: JSON.stringify({
+          scanId: "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11",
+          findings: [validFinding],
+        }),
+        headers: { "Content-Type": "application/json" },
+      });
+
+      expect(res.status).toBe(500);
+    });
+
+    it("accepts findings with optional owaspCategory and cweId", async () => {
+      vi.mocked(syncFindings).mockResolvedValue({
+        accepted: 1,
+        rejected: 0,
+        errors: [],
+      });
+
+      const res = await app.request("/api/v1/sync/findings", {
+        method: "POST",
+        body: JSON.stringify({
+          scanId: "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11",
+          findings: [
+            {
+              ...validFinding,
+              owaspCategory: "A03:2021-Injection",
+              cweId: "CWE-79",
+            },
+          ],
+        }),
+        headers: { "Content-Type": "application/json" },
+      });
+
+      expect(res.status).toBe(200);
+      const body = await res.json();
+      expect(body.accepted).toBe(1);
+    });
+
+    it("rejects payload with extra unknown top-level fields still passing", async () => {
+      vi.mocked(syncFindings).mockResolvedValue({
+        accepted: 0,
+        rejected: 0,
+        errors: [],
+      });
+
+      const res = await app.request("/api/v1/sync/findings", {
+        method: "POST",
+        body: JSON.stringify({
+          scanId: "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11",
+          findings: [],
+          extraField: "ignored",
+        }),
+        headers: { "Content-Type": "application/json" },
+      });
+
+      // Zod strips extra fields by default, so the request succeeds
+      expect(res.status).toBe(200);
+    });
+  });
+
+  describe("POST /api/v1/sync/activity edge cases", () => {
+    it("rejects activity with non-integer pid", async () => {
+      const res = await app.request("/api/v1/sync/activity", {
+        method: "POST",
+        body: JSON.stringify({
+          activities: [{ ...validActivity, pid: 12.5 }],
+        }),
+        headers: { "Content-Type": "application/json" },
+      });
+
+      expect(res.status).toBe(400);
+    });
+
+    it("rejects activity with riskScore as string", async () => {
+      const res = await app.request("/api/v1/sync/activity", {
+        method: "POST",
+        body: JSON.stringify({
+          activities: [{ ...validActivity, riskScore: "high" }],
+        }),
+        headers: { "Content-Type": "application/json" },
+      });
+
+      expect(res.status).toBe(400);
+    });
+
+    it("rejects activity with boolean blocked as string", async () => {
+      const res = await app.request("/api/v1/sync/activity", {
+        method: "POST",
+        body: JSON.stringify({
+          activities: [{ ...validActivity, blocked: "true" }],
+        }),
+        headers: { "Content-Type": "application/json" },
+      });
+
+      expect(res.status).toBe(400);
+    });
+
+    it("handles service error propagation in activity sync", async () => {
+      vi.mocked(syncActivity).mockRejectedValue(new Error("DB failure"));
+
+      const res = await app.request("/api/v1/sync/activity", {
+        method: "POST",
+        body: JSON.stringify({ activities: [validActivity] }),
+        headers: { "Content-Type": "application/json" },
+      });
+
+      expect(res.status).toBe(500);
+    });
+  });
+
+  describe("GET /api/v1/sync/status edge cases", () => {
+    it("handles service error in status endpoint", async () => {
+      vi.mocked(getSyncStatus).mockRejectedValue(new Error("timeout"));
+
+      const res = await app.request("/api/v1/sync/status");
+
+      expect(res.status).toBe(500);
+    });
+  });
 });

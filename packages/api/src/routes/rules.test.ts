@@ -189,5 +189,79 @@ describe("rules routes", () => {
       const res = await app.request("/api/rules/updates?since=not-a-date");
       expect(res.status).toBe(400);
     });
+
+    it("accepts a future timestamp in since parameter", async () => {
+      const futureDate = "2099-12-31T23:59:59.000Z";
+      const res = await app.request(`/api/rules/updates?since=${futureDate}`);
+      expect(res.status).toBe(200);
+      const body = await res.json();
+      expect(body.hasUpdates).toBe(false);
+      expect(body.since).toBe(futureDate);
+    });
+  });
+
+  describe("GET /api/rules edge cases", () => {
+    it("returns empty when registry has no rules matching category", async () => {
+      const res = await app.request("/api/rules?category=nonexistent-category");
+      expect(res.status).toBe(200);
+      const body = await res.json();
+      expect(body.rules).toHaveLength(0);
+      expect(body.total).toBe(0);
+    });
+
+    it("handles rule IDs with special characters", async () => {
+      const reg = new RuleRegistry();
+      reg.mergeRules([
+        {
+          id: "rule/with-special_chars.v2",
+          name: "rule/with-special_chars.v2",
+          description: "Rule with special chars in ID",
+          severity: "WARNING",
+          source: "test",
+          patterns: null,
+          language: ["typescript"],
+          category: "security",
+        },
+      ]);
+      setRegistry(reg);
+
+      const res = await app.request("/api/rules/rule%2Fwith-special_chars.v2");
+      expect(res.status).toBe(200);
+      const body = await res.json();
+      expect(body.id).toBe("rule/with-special_chars.v2");
+    });
+
+    it("returns correct pagination for offset beyond total", async () => {
+      const res = await app.request("/api/rules?offset=100&limit=10");
+      expect(res.status).toBe(200);
+      const body = await res.json();
+      expect(body.rules).toHaveLength(0);
+      expect(body.total).toBe(5);
+      expect(body.offset).toBe(100);
+    });
+
+    it("rejects limit above 200", async () => {
+      const res = await app.request("/api/rules?limit=201");
+      expect(res.status).toBe(400);
+    });
+
+    it("handles empty registry gracefully", async () => {
+      const emptyReg = new RuleRegistry();
+      setRegistry(emptyReg);
+
+      const res = await app.request("/api/rules");
+      expect(res.status).toBe(200);
+      const body = await res.json();
+      expect(body.rules).toHaveLength(0);
+      expect(body.total).toBe(0);
+    });
+
+    it("returns 404 for rule lookup in empty registry", async () => {
+      const emptyReg = new RuleRegistry();
+      setRegistry(emptyReg);
+
+      const res = await app.request("/api/rules/any-rule-id");
+      expect(res.status).toBe(404);
+    });
   });
 });

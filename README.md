@@ -34,20 +34,20 @@ Desktop Agent (Tauri)  ──sync──>  Queen API (same)
 
 ## Current Status
 
-**Phases 1-13 complete.** All packages built, tested, and integrated end-to-end.
+**Phases 1-14 complete.** All packages built, tested, and integrated end-to-end.
 
 | Package | Purpose | Tests |
 |---------|---------|-------|
-| `@clawsec/shared` | DB schema (Drizzle), types, migrations, seed data, desktop types | 71 |
-| `@clawsec/scanner` | Semgrep, Trivy, osv-scanner + 12 custom rules + Anthropic zero-day rules + rule registry | 101 |
+| `@clawsec/shared` | DB schema (Drizzle), types, migrations, seed data, desktop types | 118 |
+| `@clawsec/scanner` | Semgrep, Trivy, osv-scanner + 12 custom rules + Anthropic zero-day rules + rule registry | 110 |
 | `@clawsec/fixer` | Patch generation, verification, LOC pricing, redactor | 90 |
-| `@clawsec/payment` | Stripe Meters + USDC escrow on Base L2 | 48 |
-| `@clawsec/api` | Hono REST API + auth + OTEL tracing + graceful shutdown + OpenClaw plugin + sync API + rules API | 630 |
-| `@clawsec/worker` | Temporal workflows + E2B sandbox + error recovery + circuit breaker | 99 |
+| `@clawsec/payment` | Stripe Meters + USDC escrow on Base L2 | 65 |
+| `@clawsec/api` | Hono REST API + auth + OTEL tracing + graceful shutdown + OpenClaw plugin + sync API + rules API | 689 |
+| `@clawsec/worker` | Temporal workflows + E2B sandbox + error recovery + circuit breaker | 133 |
 | `@clawsec/cli` | `clawsec scan/fix/report/schedule/integration/settings` | 53 |
-| `apps/web` | Next.js dashboard -- components, Web Vitals, E2E (Playwright) | 106 |
-| `apps/desktop` | Tauri 2 desktop agent -- Rust backend + React frontend | 21 |
-| **Total** | | **1,219** |
+| `apps/web` | Next.js dashboard -- components, Web Vitals, E2E (Playwright) | 233 |
+| `apps/desktop` | Tauri 2 desktop agent -- Rust backend + React frontend | 141 |
+| **Total** | | **1,632** |
 
 **Dashboard** (`apps/web`): Next.js 16 + shadcn/ui, dark-mode-first. Pages: Dashboard, Scans, Scan Detail, Fixes, Fix Preview (react-diff-viewer), Monitor (Xterm.js), Billing, Integrations (GitHub repos), Schedules (cron scans), Settings (notifications). API client with WebSocket streaming, OWASP radar chart, loading skeletons, error boundaries.
 
@@ -105,7 +105,7 @@ Desktop Agent (Tauri)  ──sync──>  Queen API (same)
 | Payment (crypto) | USDC escrow on Base L2 (Foundry + Viem) |
 | Auth | JWT (jose) + API keys + bcryptjs |
 | Observability | Pino logging + Prometheus (prom-client) + OpenTelemetry |
-| Testing | Vitest (1,219 tests) + Playwright E2E |
+| Testing | Vitest (1,632 tests) + Playwright E2E |
 | CLI | Commander.js (`clawsec` binary) |
 | CI/CD | GitHub Actions |
 | Containers | Docker + Docker Compose |
@@ -141,7 +141,7 @@ clawsecurity/
 pnpm install
 pnpm dev        # API server (port 3001)
 pnpm dev:web    # Frontend (port 3000)
-pnpm test       # Run all 1,219 tests
+pnpm test       # Run all 1,632 tests
 pnpm check      # Type-check all packages
 ```
 

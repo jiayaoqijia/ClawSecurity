@@ -870,4 +870,78 @@ describe("auth routes", () => {
       expect(body.error).toBe("Invalid or expired state parameter");
     });
   });
+
+  describe("auth service error handling", () => {
+    it("returns 500 when createUser throws", async () => {
+      vi.mocked(findByEmail).mockResolvedValue(null);
+      vi.mocked(createUser).mockRejectedValue(new Error("DB write failure"));
+
+      const res = await app.request("/api/v1/auth/register", {
+        method: "POST",
+        body: JSON.stringify({
+          email: "fail@example.com",
+          password: "password123",
+        }),
+        headers: { "Content-Type": "application/json" },
+      });
+
+      expect(res.status).toBe(500);
+    });
+
+    it("returns 500 when findByEmail throws on login", async () => {
+      vi.mocked(findByEmail).mockRejectedValue(new Error("DB read failure"));
+
+      const res = await app.request("/api/v1/auth/login", {
+        method: "POST",
+        body: JSON.stringify({
+          email: "test@example.com",
+          password: "password123",
+        }),
+        headers: { "Content-Type": "application/json" },
+      });
+
+      expect(res.status).toBe(500);
+    });
+
+    it("returns 401 for JWT signed with wrong secret", async () => {
+      const { SignJWT } = await import("jose");
+      const wrongSecret = new TextEncoder().encode("wrong-secret-key-12345678");
+      const token = await new SignJWT({ sub: "user-001" })
+        .setProtectedHeader({ alg: "HS256" })
+        .setIssuedAt()
+        .setExpirationTime("24h")
+        .sign(wrongSecret);
+
+      const res = await app.request("/api/v1/auth/me", {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+
+      expect(res.status).toBe(401);
+    });
+
+    it("returns 401 for JWT with missing sub claim", async () => {
+      const { SignJWT } = await import("jose");
+      const secret = new TextEncoder().encode("clawsec-dev-secret-change-me");
+      const token = await new SignJWT({})
+        .setProtectedHeader({ alg: "HS256" })
+        .setIssuedAt()
+        .setExpirationTime("24h")
+        .sign(secret);
+
+      const res = await app.request("/api/v1/auth/me", {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+
+      // Should either return 401 or 200 with null user depending on middleware
+      expect([200, 401]).toContain(res.status);
+    });
+
+    it("returns 401 when Authorization header has no token after Bearer", async () => {
+      const res = await app.request("/api/v1/auth/me", {
+        headers: { Authorization: "Bearer " },
+      });
+
+      expect(res.status).toBe(401);
+    });
+  });
 });

@@ -26,7 +26,7 @@
 - Runtime baseline: Node **22+**, pnpm **10+**
 - Install deps: `pnpm install`
 - Type-check/build: `pnpm build` (or `pnpm check` for type-check only)
-- Tests: `pnpm test` (vitest, 1219 tests across 102 test files)
+- Tests: `pnpm test` (vitest, 1632 tests across 142 test files)
 - CLI: `pnpm --filter @clawsec/cli` or `npx clawsec scan <path>`
 - Dev API: `pnpm dev` (port 3001)
 - Dev frontend: `pnpm dev:web` (port 3000)
@@ -46,7 +46,7 @@
 - Naming: match source names with `*.test.ts`; e2e in `*.e2e.test.ts`.
 - Run `pnpm test` before pushing when you touch logic.
 - Mock external dependencies (execa, Stripe SDK, Viem) using `vi.mock()`.
-- Current: 1219 tests across shared (71), scanner (101), fixer (90), payment (48), api (630), worker (99), cli (53), web (106), desktop (21).
+- Current: 1632 tests across shared (118), scanner (110), fixer (90), payment (65), api (689), worker (133), cli (53), web (233), desktop (141).
 
 ## Commit Rules
 
@@ -102,3 +102,4 @@
 - Phase 11 (Polish + Infrastructure): Done -- OpenClaw plugin integration, DB seed data, frontend component tests (sidebar/settings/integrations/schedules), Playwright E2E tests, Dependabot vuln fixes (nodemailer, esbuild override), deployment configs (Railway/Fly.io), Grafana dashboard, deep test expansion to 1031
 - Phase 12 (Production Hardening): Done -- Next.js config (turbopack.root, security headers, API proxy), CI pipeline (build + Playwright), Docker optimization, Redis-backed rate limiter with headers, graceful shutdown + /healthz, plugin wired to real services, worker error recovery (retry/DLQ/circuit breaker), migration rollback, OpenAPI spec sync (auth endpoints), OTEL distributed tracing, Web Vitals, performance benchmarks, 1129 tests
 - Phase 13 (Desktop Agent): Done -- Tauri 2 desktop agent (ClawSec Guard) with Rust backend (11 modules: file watcher, process monitor, network inspector, scanner, skill scanner, SQLite DB, cloud sync, rule updater, system tray, IPC commands), React frontend (5 pages, 5 components, zustand store), Anthropic zero-day detection rules (3 Semgrep rules), rule registry with YAML loading and REST API, cloud sync endpoints (findings + activity), desktop types in shared package, finding source/fingerprint columns, agent activity log + rule versions tables, 1219 tests
+- Phase 14 (Test Expansion): Done -- deep test coverage across all packages: desktop (+120 tests: all pages/components), web (+127 tests: hooks/components), API (+58 tests: sync service, queue connection, edge cases), backend (+107 tests: worker/payment/scanner/shared), 1632 tests
