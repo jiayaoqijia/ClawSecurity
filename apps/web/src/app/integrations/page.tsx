@@ -24,7 +24,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { useGithubIntegrations } from "@/lib/hooks/use-github-integrations";
-import { GitBranch, Plus, Trash2, Copy, Check, RefreshCw } from "lucide-react";
+import { GitBranch, Plus, Trash2, Copy, Check } from "lucide-react";
 
 function TableSkeleton() {
   return (
@@ -49,7 +49,7 @@ export default function IntegrationsPage() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [repoUrl, setRepoUrl] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const [createdSecret, setCreatedSecret] = useState<string | null>(null);
+  const [createdSecret] = useState<string | null>(null);
   const [copiedSecret, setCopiedSecret] = useState(false);
 
   async function handleAdd() {

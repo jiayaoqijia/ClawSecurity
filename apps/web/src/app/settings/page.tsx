@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -62,15 +62,17 @@ export default function SettingsPage() {
   const { settings, updateSettings, loading, error } =
     useNotificationSettings();
 
-  const [form, setForm] = useState<NotificationSettings>(defaultForm);
+  const initialForm = settings ?? defaultForm;
+  const [form, setForm] = useState<NotificationSettings>(initialForm);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
 
-  useEffect(() => {
-    if (settings) {
-      setForm(settings);
-    }
-  }, [settings]);
+  // Sync form when settings load for the first time
+  const [initialized, setInitialized] = useState(false);
+  if (settings && !initialized) {
+    setForm(settings);
+    setInitialized(true);
+  }
 
   function patch(updates: Partial<NotificationSettings>) {
     setForm((prev) => ({ ...prev, ...updates }));
