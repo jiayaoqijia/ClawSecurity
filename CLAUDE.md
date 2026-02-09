@@ -17,7 +17,6 @@
 - Desktop: `apps/desktop/` (Tauri 2 -- Rust backend + React frontend)
 - Frontend: `apps/web/` (Next.js 16 + shadcn/ui + Tailwind CSS v4)
 - Smart contracts: `contracts/` (Foundry + Solidity)
-- Reference submodule (read-only): `openclaw/`
 - Agent config: `.claude/`, `.agents/`
 - Docs: `docs/`, `DESIGN.md`
 
@@ -64,13 +63,21 @@
 
 ## Agent-Specific Notes
 
-- Never edit `node_modules` or reference submodules (`openclaw/`).
-- Reference submodules are read-only; adapt code into `packages/` instead of modifying them.
+- Never edit `node_modules`.
 - When answering questions, respond with high-confidence answers only: verify in code; do not guess.
 - **Multi-agent safety:** do **not** create/apply/drop `git stash` entries unless explicitly requested.
 - **Multi-agent safety:** do **not** switch branches unless explicitly requested.
 - **Multi-agent safety:** scope commits to your own changes only.
 - **Multi-agent safety:** when you see unrecognized files, keep going; focus on your changes.
+
+## Deployment
+
+- **Railway** (production): API + Web + PostgreSQL + Redis
+  - API: `https://api-production-369f.up.railway.app` (Dockerfile: `infra/docker/Dockerfile.api`)
+  - Web: `https://web-production-f28d5.up.railway.app` (Dockerfile: `infra/docker/Dockerfile.web`)
+  - Deploy via `railway up --service <name> --ci` with project token
+- **Docker**: Build locally with `docker build -f infra/docker/Dockerfile.<service> -t clawsec-<service>:test .`
+- **CI**: GitHub Actions (`.github/workflows/ci.yml`) -- check (lint/build/test) + docker (build API + Web images)
 
 ## Key Architecture Decisions
 

@@ -89,7 +89,16 @@ Desktop Agent (Tauri)  ──sync──>  Queen API (same)
 
 **Deployment Configs** (`infra/`): Railway (`railway.toml`), Fly.io (`fly.toml`), and environment variable documentation. Grafana dashboard with 6 panels for Prometheus metrics visualization.
 
-**Infrastructure:** Dockerfiles (API + worker), Docker Compose (5 services), GitHub Actions CI.
+**Infrastructure:** Dockerfiles (API + Web + Worker), Docker Compose (5 services), GitHub Actions CI. Railway deployment with PostgreSQL + Redis.
+
+## Live Deployment
+
+| Service | URL |
+|---------|-----|
+| API | https://api-production-369f.up.railway.app |
+| Frontend | https://web-production-f28d5.up.railway.app |
+
+Hosted on [Railway](https://railway.app) with PostgreSQL and Redis.
 
 ## Tech Stack
 
@@ -108,6 +117,7 @@ Desktop Agent (Tauri)  ──sync──>  Queen API (same)
 | Testing | Vitest (1,632 tests) + Playwright E2E |
 | CLI | Commander.js (`clawsec` binary) |
 | CI/CD | GitHub Actions |
+| Hosting | Railway (API + Web + PostgreSQL + Redis) |
 | Containers | Docker + Docker Compose |
 
 ## Project Structure
@@ -131,7 +141,6 @@ clawsecurity/
 ├── docs/                  # OpenAPI spec, architecture docs
 ├── infra/                 # Dockerfiles, deployment configs
 ├── .github/workflows/     # CI pipeline
-├── openclaw/              # OpenClaw submodule (reference)
 └── DESIGN.md              # Full architecture document
 ```
 
