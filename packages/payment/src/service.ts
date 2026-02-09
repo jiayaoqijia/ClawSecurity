@@ -1,7 +1,7 @@
 import type { PaymentMethod } from "@clawsec/shared";
 import { generateId } from "@clawsec/shared";
 import { createCheckoutSession } from "./stripe/checkout.js";
-import { verifyPayment as verifyCryptoPayment } from "./crypto/escrow.js";
+import { verifyPayment as verifyCryptoPayment, checkDeposit } from "./crypto/escrow.js";
 
 export interface PaymentResult {
   paymentId: string;
@@ -44,6 +44,11 @@ export async function createPayment(
   // Crypto: if txHash provided, verify immediately
   if (opts.txHash) {
     await verifyCryptoPayment(opts.txHash as `0x${string}`);
+    const fixIdBytes = opts.fixId as `0x${string}`;
+    const depositInfo = await checkDeposit(fixIdBytes);
+    if (depositInfo.amount === 0n) {
+      throw new Error("Escrow deposit not found for this fix");
+    }
     return {
       paymentId,
       method: "crypto",

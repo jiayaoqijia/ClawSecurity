@@ -1,9 +1,10 @@
-import { ScanSearch, AlertTriangle, Wrench, DollarSign } from "lucide-react";
+import { ScanSearch, AlertTriangle, Wrench, DollarSign, Radar } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { StatCard } from "@/components/stat-card";
 import { FindingCard } from "@/components/finding-card";
 import { ScanForm } from "@/components/scan-form";
 import { HealthScore } from "@/components/health-score";
+import { OWASPRadar } from "@/components/charts/owasp-radar";
 import { dashboardStats, mockFindings } from "@/lib/mock-data";
 
 export default function DashboardPage() {
@@ -76,6 +77,18 @@ export default function DashboardPage() {
           </CardContent>
         </Card>
       </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Radar className="h-5 w-5" />
+            OWASP Top 10 Coverage
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <OWASPRadar />
+        </CardContent>
+      </Card>
 
       <div>
         <h2 className="mb-4 text-xl font-semibold">Recent Findings</h2>

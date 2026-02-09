@@ -169,6 +169,10 @@ async function rescan(
         return await runSemgrepRescan(workDir, originalFinding);
       case "bandit":
         return await runBanditRescan(workDir, originalFinding);
+      case "trivy":
+        return await runTrivyRescan(workDir, originalFinding);
+      case "osv-scanner":
+        return await runOsvScannerRescan(workDir, originalFinding);
       default:
         // For unknown engines, optimistically pass
         return { success: true, findings: [] };
@@ -284,5 +288,140 @@ function parseBanditOutput(stdout: string, scanId: string): RescanResult {
     return { success: true, findings };
   } catch {
     return { success: false, error: "Failed to parse bandit output", findings: [] };
+  }
+}
+
+async function runTrivyRescan(
+  workDir: string,
+  finding: Finding,
+): Promise<RescanResult> {
+  const result = await execa(
+    "trivy",
+    ["fs", "--format", "json", "--scanners", "vuln,misconfig", workDir],
+    { reject: false },
+  );
+
+  return parseTrivyOutput(result.stdout, finding.scanId);
+}
+
+function parseTrivyOutput(stdout: string, scanId: string): RescanResult {
+  try {
+    const data = JSON.parse(stdout) as {
+      Results?: Array<{
+        Target: string;
+        Vulnerabilities?: Array<{
+          VulnerabilityID: string;
+          Severity: string;
+          Title: string;
+          Description: string;
+          PkgName: string;
+        }>;
+        Misconfigurations?: Array<{
+          ID: string;
+          Severity: string;
+          Title: string;
+          Description: string;
+        }>;
+      }>;
+    };
+
+    const findings: Finding[] = [];
+    let idx = 0;
+
+    for (const result of data.Results ?? []) {
+      for (const vuln of result.Vulnerabilities ?? []) {
+        findings.push({
+          id: `rescan-${idx++}`,
+          scanId,
+          engine: "trivy",
+          ruleId: vuln.VulnerabilityID,
+          severity: vuln.Severity.toLowerCase(),
+          filePath: result.Target,
+          lineNumber: 0,
+          title: vuln.Title,
+          description: vuln.Description,
+          fixAvailable: false,
+          estimatedLoc: 0,
+        });
+      }
+      for (const misconf of result.Misconfigurations ?? []) {
+        findings.push({
+          id: `rescan-${idx++}`,
+          scanId,
+          engine: "trivy",
+          ruleId: misconf.ID,
+          severity: misconf.Severity.toLowerCase(),
+          filePath: result.Target,
+          lineNumber: 0,
+          title: misconf.Title,
+          description: misconf.Description,
+          fixAvailable: false,
+          estimatedLoc: 0,
+        });
+      }
+    }
+
+    return { success: true, findings };
+  } catch {
+    return { success: false, error: "Failed to parse trivy output", findings: [] };
+  }
+}
+
+async function runOsvScannerRescan(
+  workDir: string,
+  finding: Finding,
+): Promise<RescanResult> {
+  const result = await execa(
+    "osv-scanner",
+    ["--format", "json", "--recursive", workDir],
+    { reject: false },
+  );
+
+  return parseOsvScannerOutput(result.stdout, finding.scanId);
+}
+
+function parseOsvScannerOutput(stdout: string, scanId: string): RescanResult {
+  try {
+    const data = JSON.parse(stdout) as {
+      results?: Array<{
+        source: { path: string };
+        packages?: Array<{
+          package: { name: string; version: string };
+          vulnerabilities?: Array<{
+            id: string;
+            summary: string;
+            detail: string;
+            database_specific?: { severity: string };
+          }>;
+        }>;
+      }>;
+    };
+
+    const findings: Finding[] = [];
+    let idx = 0;
+
+    for (const result of data.results ?? []) {
+      for (const pkg of result.packages ?? []) {
+        for (const vuln of pkg.vulnerabilities ?? []) {
+          findings.push({
+            id: `rescan-${idx++}`,
+            scanId,
+            engine: "osv-scanner",
+            ruleId: vuln.id,
+            severity: vuln.database_specific?.severity?.toLowerCase() ?? "medium",
+            filePath: result.source.path,
+            lineNumber: 0,
+            title: vuln.summary,
+            description: vuln.detail,
+            fixAvailable: false,
+            estimatedLoc: 0,
+          });
+        }
+      }
+    }
+
+    return { success: true, findings };
+  } catch {
+    return { success: false, error: "Failed to parse osv-scanner output", findings: [] };
   }
 }

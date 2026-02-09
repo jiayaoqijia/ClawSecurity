@@ -35,10 +35,16 @@ export async function getScan(id: string): Promise<ScanResponse | null> {
   };
 }
 
+const validSeverities = ["critical", "high", "medium", "low"];
+
 export async function getScanFindings(
   scanId: string,
   opts: { severity?: string; limit?: number; offset?: number },
 ) {
+  if (opts.severity && !validSeverities.includes(opts.severity)) {
+    throw new Error("Invalid severity level");
+  }
+
   const limit = opts.limit ?? 50;
   const offset = opts.offset ?? 0;
 

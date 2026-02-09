@@ -13,6 +13,12 @@ vi.mock("./crypto/escrow.js", () => ({
     blockNumber: 100n,
     confirmations: 5n,
   }),
+  checkDeposit: vi.fn().mockResolvedValue({
+    depositor: "0xBEEF",
+    amount: 200n,
+    released: false,
+    refunded: false,
+  }),
 }));
 
 // Mock shared

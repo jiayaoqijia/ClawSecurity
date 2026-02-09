@@ -1,5 +1,8 @@
+"use client";
+
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { WorkerTerminal } from "@/components/worker-terminal";
 import { Activity, Cpu, HardDrive, Clock } from "lucide-react";
 
 const mockWorkers = [
@@ -11,6 +14,14 @@ const mockWorkers = [
     uptime: "2m 34s",
     cpu: "43%",
     mem: "128 MiB",
+    terminalLines: [
+      "$ semgrep --config=auto --json .",
+      "\x1b[33mRunning 847 rules...\x1b[0m",
+      "\x1b[32mScanning 142 files...\x1b[0m",
+      "\x1b[36m[INFO]\x1b[0m src/db/users.ts: SQL injection detected (A03:2021)",
+      "\x1b[36m[INFO]\x1b[0m src/config/api.ts: Hardcoded API key (A07:2021)",
+      "\x1b[33m[WARN]\x1b[0m Processing large file: src/utils/merge.ts (2.4KB)",
+    ],
   },
   {
     id: "w2",
@@ -20,6 +31,11 @@ const mockWorkers = [
     uptime: "15m 02s",
     cpu: "2%",
     mem: "64 MiB",
+    terminalLines: [
+      "$ clawsec worker --role=surgeon --idle",
+      "\x1b[32m[READY]\x1b[0m Worker surgeon-01 registered",
+      "\x1b[33m[IDLE]\x1b[0m Waiting for fix assignment...",
+    ],
   },
   {
     id: "w3",
@@ -29,6 +45,13 @@ const mockWorkers = [
     uptime: "1m 12s",
     cpu: "67%",
     mem: "256 MiB",
+    terminalLines: [
+      "$ trivy fs --format json --severity HIGH,CRITICAL .",
+      "\x1b[34m2026-02-09T10:15:32Z\x1b[0m \x1b[36mINFO\x1b[0m Vulnerability scanning...",
+      "\x1b[34m2026-02-09T10:15:33Z\x1b[0m \x1b[36mINFO\x1b[0m Scanning node_modules/",
+      "\x1b[34m2026-02-09T10:15:34Z\x1b[0m \x1b[31mHIGH\x1b[0m lodash@4.17.20 (CVE-2021-23337)",
+      "\x1b[34m2026-02-09T10:15:34Z\x1b[0m \x1b[36mINFO\x1b[0m Scanning Dockerfile...",
+    ],
   },
 ];
 
@@ -80,15 +103,8 @@ export default function MonitorPage() {
                 </span>
               </div>
 
-              <div className="mt-3 rounded-md bg-black p-3 font-mono text-[10px] leading-4 text-green-400">
-                <div>$ semgrep --config=auto --json .</div>
-                <div className="text-muted-foreground">
-                  Running 847 rules...
-                </div>
-                <div className="text-muted-foreground">
-                  Scanning 142 files...
-                </div>
-                <div className="animate-pulse">|</div>
+              <div className="mt-3">
+                <WorkerTerminal lines={worker.terminalLines} />
               </div>
             </CardContent>
           </Card>

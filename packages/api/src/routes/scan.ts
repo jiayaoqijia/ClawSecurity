@@ -4,10 +4,15 @@ import { createScan, getScan, getScanFindings } from "../services/scan-service.j
 
 const scan = new Hono();
 
+const repoUrlPattern = /^(https:\/\/|git@)[\w.\-/:@]+$/;
+
 scan.post("/", async (c) => {
   const body = await c.req.json<Partial<ScanRequest>>();
   if (!body.repoUrl || typeof body.repoUrl !== "string") {
     return c.json({ error: "repoUrl is required", status: 400 }, 400);
+  }
+  if (!repoUrlPattern.test(body.repoUrl)) {
+    return c.json({ error: "Invalid repository URL", status: 400 }, 400);
   }
 
   const result = await createScan(body.repoUrl);
