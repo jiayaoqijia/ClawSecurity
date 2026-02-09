@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { serve } from "@hono/node-server";
 import type { Server } from "node:http";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
-import { health } from "./routes/health.js";
+import { health, healthz } from "./routes/health.js";
 import { scan } from "./routes/scan.js";
 import { fix } from "./routes/fix.js";
 import { billing } from "./routes/billing.js";
@@ -21,6 +21,7 @@ import { optionalAuth, requireAuth } from "./middleware/auth.js";
 import { corsMiddleware } from "./middleware/cors.js";
 import { securityHeaders } from "./middleware/security-headers.js";
 import { rateLimiter } from "./middleware/rate-limiter.js";
+import { setupGracefulShutdown } from "./shutdown.js";
 
 const app = new Hono();
 
@@ -55,6 +56,7 @@ app.get("/metrics", metricsHandler);
 
 // Mount routes
 app.route("/health", health);
+app.route("/healthz", healthz);
 app.route("/api/v1/auth", auth);
 app.route("/api/v1/scan", scan);
 app.route("/api/v1/fix", fix);
@@ -75,6 +77,9 @@ const server = serve({ fetch: app.fetch, port }, () => {
 
 // Attach WebSocket server to the HTTP server for live scan streaming
 attachWebSocketServer(server as Server);
+
+// Graceful shutdown on SIGTERM/SIGINT
+setupGracefulShutdown(server as Server);
 
 // Optionally start BullMQ -> Temporal bridge workers alongside the API
 if (process.env["ENABLE_WORKERS"] === "true") {

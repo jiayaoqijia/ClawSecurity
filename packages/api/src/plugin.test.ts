@@ -2,6 +2,28 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
+// Mock scan-service
+const mockCreateScan = vi.fn();
+const mockGetScan = vi.fn();
+vi.mock("./services/scan-service.js", () => ({
+  createScan: (...args: unknown[]) => mockCreateScan(...args),
+  getScan: (...args: unknown[]) => mockGetScan(...args),
+}));
+
+// Mock fix-service
+const mockGetFixPreview = vi.fn();
+vi.mock("./services/fix-service.js", () => ({
+  getFixPreview: (...args: unknown[]) => mockGetFixPreview(...args),
+}));
+
+// Mock report-service
+const mockGenerateJsonReport = vi.fn();
+const mockGenerateMarkdownReport = vi.fn();
+vi.mock("./services/report-service.js", () => ({
+  generateJsonReport: (...args: unknown[]) => mockGenerateJsonReport(...args),
+  generateMarkdownReport: (...args: unknown[]) => mockGenerateMarkdownReport(...args),
+}));
+
 // Mock @clawsec/shared
 vi.mock("@clawsec/shared", () => ({
   generateId: vi.fn(() => "test-uuid-1234"),
@@ -59,45 +81,109 @@ describe("plugin", () => {
     expect(names).toContain("clawsec-report");
   });
 
-  it("scanCapability returns queued scan result", async () => {
+  it("scanCapability calls createScan service", async () => {
+    mockCreateScan.mockResolvedValue({
+      id: "scan-abc",
+      status: "queued",
+      repoUrl: "https://github.com/test/repo",
+    });
+
     const result = await scanCapability({
       repoUrl: "https://github.com/test/repo",
     });
 
-    expect(result.scanId).toBe("test-uuid-1234");
+    expect(mockCreateScan).toHaveBeenCalledWith("https://github.com/test/repo");
+    expect(result.scanId).toBe("scan-abc");
     expect(result.status).toBe("queued");
     expect(result.findingsCount).toBe(0);
   });
 
-  it("fixCapability returns fix with patch preview", async () => {
+  it("fixCapability calls getFixPreview service", async () => {
+    mockGetFixPreview.mockResolvedValue({
+      findingId: "finding-123",
+      fixId: "fix-xyz",
+      redactedPatch: "--- a/f.ts\n+++ b/f.ts",
+      locCount: 10,
+      priceCents: 10,
+      currency: "usd",
+    });
+
     const result = await fixCapability({ findingId: "finding-123" });
 
-    expect(result.fixId).toBe("test-uuid-1234");
-    expect(result.patchPreview).toContain("---");
-    expect(result.patchPreview).toContain("+++");
-    expect(result.locCount).toBe(1);
-    expect(result.priceCents).toBe(1);
+    expect(mockGetFixPreview).toHaveBeenCalledWith("finding-123");
+    expect(result.fixId).toBe("fix-xyz");
+    expect(result.patchPreview).toBe("--- a/f.ts\n+++ b/f.ts");
+    expect(result.locCount).toBe(10);
+    expect(result.priceCents).toBe(10);
   });
 
-  it("reportCapability generates JSON report by default", async () => {
+  it("fixCapability throws when finding not found", async () => {
+    mockGetFixPreview.mockResolvedValue(null);
+
+    await expect(fixCapability({ findingId: "nonexistent" })).rejects.toThrow(
+      "Finding not found: nonexistent",
+    );
+  });
+
+  it("reportCapability generates JSON report via report service", async () => {
+    mockGenerateJsonReport.mockResolvedValue({
+      scanId: "scan-456",
+      findings: [{ id: "f1" }],
+      summary: { total: 1 },
+    });
+
     const result = await reportCapability({ scanId: "scan-456" });
 
+    expect(mockGenerateJsonReport).toHaveBeenCalledWith("scan-456");
     expect(result.reportId).toBe("test-uuid-1234");
     expect(result.format).toBe("json");
     const parsed = JSON.parse(result.content);
     expect(parsed.scanId).toBe("scan-456");
-    expect(parsed.findings).toEqual([]);
+    expect(parsed.findings).toHaveLength(1);
   });
 
-  it("reportCapability generates markdown report", async () => {
+  it("reportCapability generates markdown report via report service", async () => {
+    mockGenerateMarkdownReport.mockResolvedValue(
+      "# ClawSecurity Report\n\n**Repository:** https://github.com/test",
+    );
+
     const result = await reportCapability({
       scanId: "scan-789",
       format: "markdown",
     });
 
+    expect(mockGenerateMarkdownReport).toHaveBeenCalledWith("scan-789");
     expect(result.format).toBe("markdown");
-    expect(result.content).toContain("# Security Report");
-    expect(result.content).toContain("scan-789");
+    expect(result.content).toContain("# ClawSecurity Report");
+  });
+
+  it("reportCapability falls back when scan not found", async () => {
+    mockGenerateJsonReport.mockResolvedValue(null);
+
+    const result = await reportCapability({ scanId: "missing-scan" });
+
+    expect(result.format).toBe("json");
+    const parsed = JSON.parse(result.content);
+    expect(parsed.scanId).toBe("missing-scan");
+    expect(parsed.findings).toEqual([]);
+  });
+
+  it("reportCapability generates SARIF format", async () => {
+    mockGenerateJsonReport.mockResolvedValue({
+      scanId: "scan-sarif",
+      findings: [],
+      summary: { total: 0 },
+    });
+
+    const result = await reportCapability({
+      scanId: "scan-sarif",
+      format: "sarif",
+    });
+
+    expect(result.format).toBe("sarif");
+    const parsed = JSON.parse(result.content);
+    expect(parsed.version).toBe("2.1.0");
+    expect(parsed.runs).toHaveLength(1);
   });
 
   it("plugin manifest matches metadata", () => {

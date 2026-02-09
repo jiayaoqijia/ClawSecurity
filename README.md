@@ -32,19 +32,19 @@ Web Dashboard (Next.js)  -->  Queen API (Hono)  -->  Worker Pool (Claude Code)
 
 ## Current Status
 
-**Phases 1-11 complete.** All packages built, tested, and integrated end-to-end.
+**Phases 1-12 complete.** All packages built, tested, and integrated end-to-end.
 
 | Package | Purpose | Tests |
 |---------|---------|-------|
-| `@clawsec/shared` | DB schema (Drizzle), types, migrations, seed data | 45 |
+| `@clawsec/shared` | DB schema (Drizzle), types, migrations, seed data | 52 |
 | `@clawsec/scanner` | Semgrep, Trivy, osv-scanner + 12 custom rules | 80 |
 | `@clawsec/fixer` | Patch generation, verification, LOC pricing, redactor | 90 |
 | `@clawsec/payment` | Stripe Meters + USDC escrow on Base L2 | 48 |
-| `@clawsec/api` | Hono REST API + auth + GitHub + OpenClaw plugin + Zod validation | 575 |
-| `@clawsec/worker` | Temporal workflows + E2B sandbox + scheduled scans | 76 |
+| `@clawsec/api` | Hono REST API + auth + OTEL tracing + graceful shutdown + OpenClaw plugin | 601 |
+| `@clawsec/worker` | Temporal workflows + E2B sandbox + error recovery + circuit breaker | 99 |
 | `@clawsec/cli` | `clawsec scan/fix/report/schedule/integration/settings` | 53 |
-| `apps/web` | Next.js dashboard -- components, API client, E2E (Playwright) | 64 |
-| **Total** | | **1,031** |
+| `apps/web` | Next.js dashboard -- components, Web Vitals, E2E (Playwright) | 106 |
+| **Total** | | **1,129** |
 
 **Dashboard** (`apps/web`): Next.js 16 + shadcn/ui, dark-mode-first. Pages: Dashboard, Scans, Scan Detail, Fixes, Fix Preview (react-diff-viewer), Monitor (Xterm.js), Billing, Integrations (GitHub repos), Schedules (cron scans), Settings (notifications). API client with WebSocket streaming, OWASP radar chart, loading skeletons, error boundaries.
 
@@ -70,7 +70,7 @@ Web Dashboard (Next.js)  -->  Queen API (Hono)  -->  Worker Pool (Claude Code)
 
 **Report Export** (`packages/api`): Scan report generation in JSON, Markdown, and HTML formats. Dark-mode styled HTML reports with OWASP mapping.
 
-**Observability** (`packages/api`): Pino structured logging (JSON in prod, pretty in dev), Prometheus metrics at GET /metrics (request counters, duration histograms, job/pool gauges), request-id middleware.
+**Observability** (`packages/api`): Pino structured logging (JSON in prod, pretty in dev), Prometheus metrics at GET /metrics (request counters, duration histograms, job/pool gauges), request-id middleware. OpenTelemetry distributed tracing with OTLP exporter. Graceful shutdown with SIGTERM/SIGINT handling and `/healthz` readiness probe. Web Vitals tracking (LCP, FID, CLS, TTFB, INP) in the frontend.
 
 **Database Migrations** (`packages/shared`): Drizzle ORM migration infrastructure with config and CLI runner.
 
@@ -95,7 +95,7 @@ Web Dashboard (Next.js)  -->  Queen API (Hono)  -->  Worker Pool (Claude Code)
 | Payment (crypto) | USDC escrow on Base L2 (Foundry + Viem) |
 | Auth | JWT (jose) + API keys + bcryptjs |
 | Observability | Pino logging + Prometheus (prom-client) |
-| Testing | Vitest (1,031 tests) + Playwright E2E |
+| Testing | Vitest (1,129 tests) + Playwright E2E |
 | CLI | Commander.js (`clawsec` binary) |
 | CI/CD | GitHub Actions |
 | Containers | Docker + Docker Compose |
@@ -127,7 +127,7 @@ clawsecurity/
 pnpm install
 pnpm dev        # API server (port 3001)
 pnpm dev:web    # Frontend (port 3000)
-pnpm test       # Run all 1,031 tests
+pnpm test       # Run all 1,129 tests
 pnpm check      # Type-check all packages
 ```
 

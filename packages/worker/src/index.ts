@@ -18,3 +18,13 @@ export {
 
 // Worker entry point (for CLI/process startup)
 export { startWorker } from "./worker.js";
+
+// Error recovery utilities
+export {
+  withRetry,
+  DeadLetterQueue,
+  CircuitBreaker,
+  type RetryOptions,
+  type DeadLetterEntry,
+  type CircuitBreakerOptions,
+} from "./error-recovery.js";

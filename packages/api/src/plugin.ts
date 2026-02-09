@@ -5,6 +5,13 @@
  * to the OpenClaw agent platform via its plugin API.
  */
 
+import { createScan } from "./services/scan-service.js";
+import { getFixPreview } from "./services/fix-service.js";
+import {
+  generateJsonReport,
+  generateMarkdownReport,
+} from "./services/report-service.js";
+
 export interface PluginApi {
   id: string;
   name: string;
@@ -63,38 +70,39 @@ const PLUGIN_METADATA: PluginMetadata = {
 };
 
 /**
- * Trigger a security scan on a repository.
+ * Trigger a security scan on a repository via the scan service.
  */
 export async function scanCapability(
-  _input: ScanCapabilityInput,
+  input: ScanCapabilityInput,
 ): Promise<ScanCapabilityResult> {
-  const { generateId } = await import("@clawsec/shared");
-  const scanId = generateId();
+  const scan = await createScan(input.repoUrl);
   return {
-    scanId,
-    status: "queued",
+    scanId: scan.id,
+    status: scan.status,
     findingsCount: 0,
   };
 }
 
 /**
- * Generate a remediation patch for a finding.
+ * Generate a remediation patch for a finding via the fix service.
  */
 export async function fixCapability(
-  _input: FixCapabilityInput,
+  input: FixCapabilityInput,
 ): Promise<FixCapabilityResult> {
-  const { generateId } = await import("@clawsec/shared");
-  const fixId = generateId();
+  const preview = await getFixPreview(input.findingId);
+  if (!preview) {
+    throw new Error(`Finding not found: ${input.findingId}`);
+  }
   return {
-    fixId,
-    patchPreview: `--- a/file.ts\n+++ b/file.ts\n@@ -1,1 +1,1 @@\n-// vulnerability\n+// fixed`,
-    locCount: 1,
-    priceCents: 1,
+    fixId: preview.fixId,
+    patchPreview: preview.redactedPatch,
+    locCount: preview.locCount,
+    priceCents: preview.priceCents,
   };
 }
 
 /**
- * Generate a security report for a completed scan.
+ * Generate a security report for a completed scan via the report service.
  */
 export async function reportCapability(
   input: ReportCapabilityInput,
@@ -102,12 +110,23 @@ export async function reportCapability(
   const { generateId } = await import("@clawsec/shared");
   const reportId = generateId();
   const format = input.format ?? "json";
-  const content =
-    format === "json"
-      ? JSON.stringify({ scanId: input.scanId, findings: [], summary: {} })
-      : format === "markdown"
-        ? `# Security Report\n\nScan: ${input.scanId}\n\nNo findings.`
-        : `{"version":"2.1.0","$schema":"https://json.schemastore.org/sarif-2.1.0","runs":[]}`;
+
+  let content: string;
+  if (format === "markdown") {
+    const md = await generateMarkdownReport(input.scanId);
+    content = md ?? `# Security Report\n\nScan: ${input.scanId}\n\nScan not found.`;
+  } else if (format === "sarif") {
+    // SARIF wraps the JSON report data
+    const data = await generateJsonReport(input.scanId);
+    content = JSON.stringify({
+      version: "2.1.0",
+      $schema: "https://json.schemastore.org/sarif-2.1.0",
+      runs: data ? [data] : [],
+    });
+  } else {
+    const data = await generateJsonReport(input.scanId);
+    content = JSON.stringify(data ?? { scanId: input.scanId, findings: [], summary: {} });
+  }
 
   return { reportId, format, content };
 }

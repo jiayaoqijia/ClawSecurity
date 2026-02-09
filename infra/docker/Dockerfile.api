@@ -37,6 +37,6 @@ ENV NODE_ENV=production
 EXPOSE 3001
 
 HEALTHCHECK --interval=15s --timeout=5s --start-period=10s --retries=3 \
-  CMD curl -f http://localhost:3001/health || exit 1
+  CMD curl -f http://localhost:3001/healthz || exit 1
 
 CMD ["node", "--import", "tsx", "packages/api/src/index.ts"]
