@@ -6,13 +6,13 @@
 ## Project Structure & Module Organization
 
 - Source code: `packages/` (monorepo with pnpm workspaces)
-  - `packages/api/` - Hono REST API server + WebSocket + Temporal bridge + billing + webhooks
+  - `packages/api/` - Hono REST API + auth + GitHub webhooks + schedules + notifications + report export
   - `packages/scanner/` - Security scanner orchestrator (Semgrep, Trivy, osv-scanner) + 12 custom rules
   - `packages/fixer/` - Remediation engine (patch generation, verification, pricing)
   - `packages/payment/` - Stripe Meters + USDC escrow on Base L2
-  - `packages/worker/` - Temporal workflows + activities + E2B sandbox + log streaming
+  - `packages/worker/` - Temporal workflows + E2B sandbox + scheduled scans + log streaming
   - `packages/cli/` - `clawsec` CLI tool (scan, fix, report commands)
-  - `packages/shared/` - Shared types and utilities
+  - `packages/shared/` - Shared types, DB schema, Drizzle migrations
 - Infrastructure: `infra/docker/` (Dockerfiles), `.github/workflows/` (CI)
 - Frontend: `apps/web/` (Next.js 16 + shadcn/ui + Tailwind CSS v4)
 - Smart contracts: `contracts/` (Foundry + Solidity)
@@ -25,7 +25,7 @@
 - Runtime baseline: Node **22+**, pnpm **10+**
 - Install deps: `pnpm install`
 - Type-check/build: `pnpm build` (or `pnpm check` for type-check only)
-- Tests: `pnpm test` (vitest, 496 tests across 56 test files)
+- Tests: `pnpm test` (vitest, 628 tests across 70 test files)
 - CLI: `pnpm --filter @clawsec/cli` or `npx clawsec scan <path>`
 - Dev API: `pnpm dev` (port 3001)
 - Dev frontend: `pnpm dev:web` (port 3000)
@@ -45,7 +45,7 @@
 - Naming: match source names with `*.test.ts`; e2e in `*.e2e.test.ts`.
 - Run `pnpm test` before pushing when you touch logic.
 - Mock external dependencies (execa, Stripe SDK, Viem) using `vi.mock()`.
-- Current: 496 tests across shared (18), scanner (66), fixer (74), payment (38), api (229), worker (48), cli (23).
+- Current: 628 tests across shared (21), scanner (66), fixer (74), payment (38), api (348), worker (58), cli (23).
 
 ## Commit Rules
 
@@ -94,3 +94,4 @@
 - Phase 4 (Payment + Frontend): Done -- Stripe Checkout, Wagmi/USDC wallet, billing dashboard, billing API, 345 tests
 - Phase 5 (Worker Pool + Sandbox): Done -- worker registry, pool management, E2B sandbox, live log streaming, monitor dashboard, 392 tests
 - Phase 6 (Production Readiness): Done -- JWT/API key auth, Pino logging, Prometheus metrics, security headers, CORS hardening, rate limiting, audit logging, OpenAPI spec, 496 tests
+- Phase 7 (Integrations + Automation): Done -- GitHub webhooks (HMAC-SHA256), GitHub OAuth, scheduled scans (cron + Temporal), notifications, report export (JSON/MD/HTML), Drizzle migrations, 628 tests
