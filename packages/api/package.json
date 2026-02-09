@@ -1,0 +1,29 @@
+{
+  "name": "@clawsec/api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "src/index.ts",
+  "scripts": {
+    "build": "tsc",
+    "check": "tsc --noEmit",
+    "test": "vitest run",
+    "dev": "tsx watch src/index.ts"
+  },
+  "dependencies": {
+    "@clawsec/shared": "workspace:*",
+    "@hono/node-server": "^1.14.0",
+    "bullmq": "^5.67.0",
+    "drizzle-orm": "^0.44.0",
+    "hono": "^4.7.0",
+    "ioredis": "^5.6.0",
+    "postgres": "^3.4.5",
+    "ws": "^8.19.0"
+  },
+  "devDependencies": {
+    "@types/ws": "^8.18.1",
+    "tsx": "^4.21.0",
+    "typescript": "^5.9.3",
+    "vitest": "^4.0.0"
+  }
+}
