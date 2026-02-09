@@ -1,0 +1,73 @@
+rules:
+  - id: clawsec-preinstall-script
+    languages: [json]
+    severity: WARNING
+    message: >-
+      preinstall script detected in package.json. Preinstall scripts execute
+      automatically during npm/pnpm install and are a common supply chain attack
+      vector. Review the script content carefully.
+    patterns:
+      - pattern: |
+          "preinstall": "$SCRIPT"
+    metadata:
+      category: security
+      technology: [npm]
+      cwe:
+        - "CWE-506: Embedded Malicious Code"
+      owasp:
+        - "A08:2021 - Software and Data Integrity Failures"
+      confidence: HIGH
+      impact: HIGH
+
+  - id: clawsec-postinstall-script
+    languages: [json]
+    severity: INFO
+    message: >-
+      postinstall script detected in package.json. While common for legitimate
+      build steps, postinstall scripts can also be used for supply chain attacks.
+      Verify the script is expected and safe.
+    patterns:
+      - pattern: |
+          "postinstall": "$SCRIPT"
+    metadata:
+      category: security
+      technology: [npm]
+      cwe:
+        - "CWE-506: Embedded Malicious Code"
+      owasp:
+        - "A08:2021 - Software and Data Integrity Failures"
+      confidence: MEDIUM
+      impact: MEDIUM
+
+  - id: clawsec-typosquat-import
+    languages: [typescript, javascript]
+    severity: WARNING
+    message: >-
+      Import of a commonly typosquatted package name detected. Verify the package
+      name is correct and not a malicious typosquat of a popular package.
+    pattern-either:
+      - pattern: import "..." from "lodas"
+      - pattern: import "..." from "lodashs"
+      - pattern: import "..." from "expresss"
+      - pattern: import "..." from "axois"
+      - pattern: import "..." from "requets"
+      - pattern: import "..." from "chalks"
+      - pattern: import "..." from "colers"
+      - pattern: import "..." from "cros"
+      - pattern: require("lodas")
+      - pattern: require("lodashs")
+      - pattern: require("expresss")
+      - pattern: require("axois")
+      - pattern: require("requets")
+      - pattern: require("chalks")
+      - pattern: require("colers")
+      - pattern: require("cros")
+    metadata:
+      category: security
+      technology: [npm]
+      cwe:
+        - "CWE-829: Inclusion of Functionality from Untrusted Control Sphere"
+      owasp:
+        - "A08:2021 - Software and Data Integrity Failures"
+      confidence: MEDIUM
+      impact: HIGH

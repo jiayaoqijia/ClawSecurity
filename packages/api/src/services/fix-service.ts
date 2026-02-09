@@ -1,7 +1,8 @@
 import { eq } from "drizzle-orm";
 import type { FixPreviewResponse, PaymentMethod } from "@clawsec/shared";
 import { db } from "../db/index.js";
-import { fixes, payments } from "../db/schema.js";
+import { fixes, findings, payments } from "../db/schema.js";
+import { enqueueFix } from "../queue/fix-queue.js";
 
 /** Redact the middle portion of a patch to create a preview */
 function redactPatch(patch: string): string {
@@ -15,19 +16,46 @@ function redactPatch(patch: string): string {
 }
 
 export async function getFixPreview(findingId: string): Promise<(FixPreviewResponse & { fixId: string }) | null> {
-  const [fix] = await db
+  const [existingFix] = await db
     .select()
     .from(fixes)
     .where(eq(fixes.findingId, findingId));
 
+  if (existingFix) {
+    return {
+      findingId,
+      fixId: existingFix.id,
+      redactedPatch: redactPatch(existingFix.patchContent ?? ""),
+      locCount: existingFix.locCount ?? 0,
+      priceCents: existingFix.priceCents ?? 0,
+      currency: "usd",
+    };
+  }
+
+  // Verify the finding exists before creating a fix record
+  const [finding] = await db
+    .select()
+    .from(findings)
+    .where(eq(findings.id, findingId));
+
+  if (!finding) return null;
+
+  // Create a pending fix record and enqueue a fix job
+  const [fix] = await db
+    .insert(fixes)
+    .values({ findingId, status: "pending" })
+    .returning();
+
   if (!fix) return null;
+
+  await enqueueFix(fix.id, findingId, finding.scanId);
 
   return {
     findingId,
     fixId: fix.id,
-    redactedPatch: redactPatch(fix.patchContent ?? ""),
-    locCount: fix.locCount ?? 0,
-    priceCents: fix.priceCents ?? 0,
+    redactedPatch: "",
+    locCount: 0,
+    priceCents: 0,
     currency: "usd",
   };
 }

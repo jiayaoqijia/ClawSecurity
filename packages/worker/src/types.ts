@@ -10,6 +10,18 @@ export interface FixWorkflowInput {
   fixId: string;
   findingId: string;
   scanId: string;
+  /** Pre-fetched finding data; when provided, readSourceFile uses it instead of a DB lookup. */
+  finding?: {
+    engine: string;
+    ruleId: string;
+    severity: string;
+    filePath: string;
+    lineNumber: number;
+    title: string;
+    description: string;
+    fixAvailable: boolean;
+    estimatedLoc: number;
+  };
 }
 
 export interface ScanWorkflowResult {

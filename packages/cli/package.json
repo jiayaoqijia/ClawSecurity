@@ -1,0 +1,25 @@
+{
+  "name": "@clawsec/cli",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "clawsec": "./src/index.ts"
+  },
+  "scripts": {
+    "check": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "commander": "^13.0.0",
+    "@clawsec/scanner": "workspace:*",
+    "@clawsec/fixer": "workspace:*",
+    "@clawsec/shared": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^20",
+    "typescript": "^5.9.3",
+    "tsx": "^4.0.0",
+    "vitest": "^4.0.0"
+  }
+}

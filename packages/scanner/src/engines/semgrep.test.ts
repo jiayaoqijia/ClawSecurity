@@ -263,6 +263,41 @@ describe("SemgrepEngine", () => {
     );
   });
 
+  it("includes bundled rules directory in semgrep args by default", async () => {
+    vi.mocked(execa).mockResolvedValue({
+      stdout: JSON.stringify({ results: [] }),
+    } as never);
+
+    await engine.scan("/tmp/repo", { enabled: true });
+
+    const call = vi.mocked(execa).mock.calls[0]!;
+    const args = call[1] as string[];
+    // Should have --config auto AND --config <rulesDir>
+    const configIndices = args.reduce<number[]>((acc, arg, i) => {
+      if (arg === "--config") acc.push(i);
+      return acc;
+    }, []);
+    expect(configIndices.length).toBeGreaterThanOrEqual(2);
+    // The last --config value should be a path containing "rules"
+    const lastConfigIdx = configIndices[configIndices.length - 1]!;
+    expect(args[lastConfigIdx + 1]).toMatch(/rules/);
+  });
+
+  it("uses custom rules directory when customRulesDir is set", async () => {
+    vi.mocked(execa).mockResolvedValue({
+      stdout: JSON.stringify({ results: [] }),
+    } as never);
+
+    await engine.scan("/tmp/repo", {
+      enabled: true,
+      customRulesDir: "/custom/rules/path",
+    });
+
+    const call = vi.mocked(execa).mock.calls[0]!;
+    const args = call[1] as string[];
+    expect(args).toContain("/custom/rules/path");
+  });
+
   it("handles finding without metadata", async () => {
     const output = {
       results: [

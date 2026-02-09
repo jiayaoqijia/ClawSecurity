@@ -41,4 +41,5 @@ export interface EngineConfig {
   enabled: boolean;
   rules?: string[];
   timeout?: number;
+  customRulesDir?: string;
 }

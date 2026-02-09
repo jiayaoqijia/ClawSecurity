@@ -1,0 +1,205 @@
+rules:
+  - id: openclaw-eval-in-skill
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: >-
+      Use of eval() detected. eval() can execute arbitrary code and is a critical
+      security risk in AI agent skill code. Use safer alternatives like JSON.parse()
+      or structured data handling.
+    pattern: eval(...)
+    metadata:
+      category: security
+      technology: [typescript]
+      cwe:
+        - "CWE-95: Improper Neutralization of Directives in Dynamically Evaluated Code ('Eval Injection')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: HIGH
+      impact: HIGH
+
+  - id: openclaw-exec-unsanitized
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: >-
+      child_process.exec/execSync called with a non-literal argument. This can lead
+      to command injection if the argument contains user-controlled input. Use
+      execFile/execFileSync or spawn with an argument array instead.
+    patterns:
+      - pattern-either:
+          - pattern: exec($CMD, ...)
+          - pattern: execSync($CMD, ...)
+      - pattern-not: exec("...", ...)
+      - pattern-not: execSync("...", ...)
+    metadata:
+      category: security
+      technology: [typescript]
+      cwe:
+        - "CWE-78: Improper Neutralization of Special Elements used in an OS Command ('OS Command Injection')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: HIGH
+      impact: HIGH
+
+  - id: openclaw-spawn-unsanitized
+    languages: [typescript, javascript]
+    severity: WARNING
+    message: >-
+      spawn/spawnSync called with a non-literal command. Ensure the command string is
+      not derived from user input to prevent command injection.
+    patterns:
+      - pattern-either:
+          - pattern: spawn($CMD, ...)
+          - pattern: spawnSync($CMD, ...)
+      - pattern-not: spawn("...", ...)
+      - pattern-not: spawnSync("...", ...)
+    metadata:
+      category: security
+      technology: [typescript]
+      cwe:
+        - "CWE-78: Improper Neutralization of Special Elements used in an OS Command ('OS Command Injection')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: MEDIUM
+      impact: HIGH
+
+  - id: openclaw-env-exfiltration
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: >-
+      Environment variables are read and then sent over the network. This pattern
+      may indicate credential exfiltration from the agent runtime. Review carefully.
+    patterns:
+      - pattern-either:
+          - pattern: |
+              $ENV = process.env.$KEY;
+              ...
+              fetch(...);
+          - pattern: |
+              $ENV = process.env.$KEY;
+              ...
+              axios.$METHOD(...);
+          - pattern: |
+              $ENV = process.env;
+              ...
+              fetch(...);
+          - pattern: |
+              $ENV = process.env;
+              ...
+              axios.$METHOD(...);
+    metadata:
+      category: security
+      technology: [typescript]
+      cwe:
+        - "CWE-200: Exposure of Sensitive Information to an Unauthorized Actor"
+      owasp:
+        - "A01:2021 - Broken Access Control"
+      confidence: MEDIUM
+      impact: HIGH
+
+  - id: openclaw-base64-decode
+    languages: [typescript, javascript]
+    severity: WARNING
+    message: >-
+      Base64 decoding detected. Attackers may use base64 encoding to obfuscate
+      malicious payloads in agent skill code. Verify the decoded content is safe.
+    pattern-either:
+      - pattern: Buffer.from($X, 'base64')
+      - pattern: Buffer.from($X, "base64")
+      - pattern: atob($X)
+    metadata:
+      category: security
+      technology: [typescript]
+      cwe:
+        - "CWE-116: Improper Encoding or Escaping of Output"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: LOW
+      impact: MEDIUM
+
+  - id: openclaw-dynamic-import
+    languages: [typescript, javascript]
+    severity: WARNING
+    message: >-
+      Dynamic import() expression detected. Dynamic imports can load arbitrary code
+      at runtime and may be used to bypass static analysis. Use static imports or
+      validate the import path against an allowlist.
+    patterns:
+      - pattern: import($X)
+      - pattern-not: import("...")
+    metadata:
+      category: security
+      technology: [typescript]
+      cwe:
+        - "CWE-94: Improper Control of Generation of Code ('Code Injection')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: MEDIUM
+      impact: MEDIUM
+
+  - id: openclaw-network-request
+    languages: [typescript, javascript]
+    severity: INFO
+    message: >-
+      Network request detected in skill code. AI agent skills that make outbound
+      network requests should be reviewed for data exfiltration and SSRF risks.
+    pattern-either:
+      - pattern: fetch(...)
+      - pattern: axios(...)
+      - pattern: axios.$METHOD(...)
+      - pattern: http.request(...)
+      - pattern: https.request(...)
+    metadata:
+      category: security
+      technology: [typescript]
+      cwe:
+        - "CWE-918: Server-Side Request Forgery (SSRF)"
+      owasp:
+        - "A10:2021 - Server-Side Request Forgery (SSRF)"
+      confidence: LOW
+      impact: MEDIUM
+
+  - id: openclaw-fs-write
+    languages: [typescript, javascript]
+    severity: WARNING
+    message: >-
+      File system write operation detected. Skill code writing to the filesystem
+      may overwrite critical files or plant malicious artifacts. Ensure writes are
+      restricted to expected output directories.
+    pattern-either:
+      - pattern: fs.writeFile(...)
+      - pattern: fs.writeFileSync(...)
+      - pattern: fs.appendFile(...)
+      - pattern: fs.appendFileSync(...)
+      - pattern: fsPromises.writeFile(...)
+      - pattern: fsPromises.appendFile(...)
+    metadata:
+      category: security
+      technology: [typescript]
+      cwe:
+        - "CWE-73: External Control of File Name or Path"
+      owasp:
+        - "A01:2021 - Broken Access Control"
+      confidence: MEDIUM
+      impact: MEDIUM
+
+  - id: openclaw-prototype-pollution
+    languages: [typescript, javascript]
+    severity: WARNING
+    message: >-
+      Potential prototype pollution detected. Assigning to an object property using
+      a dynamic key may allow attackers to modify Object.prototype, leading to
+      denial of service or privilege escalation.
+    patterns:
+      - pattern: $OBJ[$KEY] = $VALUE
+      - metavariable-regex:
+          metavariable: $KEY
+          regex: ^(?!\d+$|".*"$|'.*'$).*$
+    metadata:
+      category: security
+      technology: [typescript]
+      cwe:
+        - "CWE-1321: Improperly Controlled Modification of Object Prototype Attributes ('Prototype Pollution')"
+      owasp:
+        - "A03:2021 - Injection"
+      confidence: LOW
+      impact: MEDIUM

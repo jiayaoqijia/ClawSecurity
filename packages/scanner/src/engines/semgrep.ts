@@ -1,7 +1,12 @@
+import { resolve, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
 import { execa } from "execa";
 import { generateId } from "@clawsec/shared";
 import type { EngineConfig, Finding, SeverityLevel } from "@clawsec/shared";
 import type { ScanEngineDriver } from "../engine.js";
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
+const BUNDLED_RULES_DIR = resolve(__dirname, "..", "rules");
 
 interface SemgrepResult {
   check_id: string;
@@ -43,6 +48,10 @@ export class SemgrepEngine implements ScanEngineDriver {
       // Replace --config auto with specific rule configs
       args.splice(args.indexOf("auto"), 1, ...config.rules);
     }
+
+    // Append bundled or custom rules directory
+    const rulesDir = config?.customRulesDir ?? BUNDLED_RULES_DIR;
+    args.push("--config", rulesDir);
 
     args.push(target);
 

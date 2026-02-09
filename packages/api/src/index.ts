@@ -35,4 +35,13 @@ const server = serve({ fetch: app.fetch, port }, () => {
 // Attach WebSocket server to the HTTP server for live scan streaming
 attachWebSocketServer(server as Server);
 
+// Optionally start BullMQ -> Temporal bridge workers alongside the API
+if (process.env["ENABLE_WORKERS"] === "true") {
+  import("./queue/temporal-bridge.js")
+    .then(({ startBridgeWorkers }) => startBridgeWorkers())
+    .catch((err) => {
+      console.error("Failed to start bridge workers:", err);
+    });
+}
+
 export { app };

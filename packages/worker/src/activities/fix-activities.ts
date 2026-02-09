@@ -7,11 +7,13 @@ import {
 } from "@clawsec/fixer";
 import type { PatchResult, VerifyResult, PriceQuote } from "@clawsec/fixer";
 import type { Finding } from "@clawsec/shared";
+import type { FixWorkflowInput } from "../types.js";
 
 export interface FixActivities {
   readSourceFile(
     findingId: string,
     scanId: string,
+    findingData?: FixWorkflowInput["finding"],
   ): Promise<{ finding: Finding; sourceCode: string; filePath: string }>;
   generatePatch(
     finding: Finding,
@@ -28,29 +30,26 @@ export interface FixActivities {
 
 /**
  * Read the source file referenced by a finding.
- * In a full deployment this would fetch finding metadata from the database;
- * here we construct a minimal finding and read the file from disk.
+ * Accepts optional pre-fetched finding data from the workflow input.
+ * When findingData is provided, it is used directly instead of a DB lookup.
  */
 export async function readSourceFile(
   findingId: string,
   scanId: string,
+  findingData?: FixWorkflowInput["finding"],
 ): Promise<{ finding: Finding; sourceCode: string; filePath: string }> {
-  // In production, fetch the finding from the DB/API by findingId + scanId.
-  // For the worker runtime, we expect the finding data to be passed via
-  // Temporal workflow input or fetched via an API call.
-  // This stub creates a minimal finding for now.
   const finding: Finding = {
     id: findingId,
     scanId,
-    engine: "semgrep",
-    ruleId: "unknown",
-    severity: "medium",
-    filePath: "",
-    lineNumber: 0,
-    title: "",
-    description: "",
-    fixAvailable: false,
-    estimatedLoc: 0,
+    engine: findingData?.engine ?? "semgrep",
+    ruleId: findingData?.ruleId ?? "unknown",
+    severity: findingData?.severity ?? "medium",
+    filePath: findingData?.filePath ?? "",
+    lineNumber: findingData?.lineNumber ?? 0,
+    title: findingData?.title ?? "",
+    description: findingData?.description ?? "",
+    fixAvailable: findingData?.fixAvailable ?? false,
+    estimatedLoc: findingData?.estimatedLoc ?? 0,
   };
 
   const sourceCode = finding.filePath

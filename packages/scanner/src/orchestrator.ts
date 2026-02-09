@@ -15,6 +15,7 @@ export interface OrchestratorOptions {
   engines?: string[];
   engineConfigs?: Record<string, EngineConfig>;
   scanId?: string;
+  customRulesDir?: string;
 }
 
 /**
@@ -32,9 +33,14 @@ export async function scanTarget(
     : DEFAULT_ENGINES;
 
   const results = await Promise.allSettled(
-    engines.map((engine) =>
-      engine.scan(target, options?.engineConfigs?.[engine.name]),
-    ),
+    engines.map((engine) => {
+      let engineConfig = options?.engineConfigs?.[engine.name];
+      // Pass customRulesDir through to Semgrep engine
+      if (options?.customRulesDir && engine.name === "semgrep") {
+        engineConfig = { ...engineConfig, enabled: engineConfig?.enabled ?? true, customRulesDir: options.customRulesDir };
+      }
+      return engine.scan(target, engineConfig);
+    }),
   );
 
   const allFindings: Finding[] = [];

@@ -36,6 +36,7 @@ export async function fixWorkflow(
     const { finding, sourceCode, filePath } = await readSourceFile(
       input.findingId,
       input.scanId,
+      input.finding,
     );
 
     // Step 2: Generate patch
