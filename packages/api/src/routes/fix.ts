@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import type { FixPurchaseRequest } from "@clawsec/shared";
+import { createCheckoutSession } from "@clawsec/payment";
 import { getFixPreview, purchaseFix, getFixPatch } from "../services/fix-service.js";
 
 const fix = new Hono();
@@ -31,6 +32,36 @@ fix.post("/purchase", async (c) => {
     return c.json({ error: "Fix not found", status: 404 }, 404);
   }
   return c.json(result);
+});
+
+fix.post("/checkout", async (c) => {
+  const body = await c.req.json<{ fixId?: string; priceCents?: number }>();
+  if (!body.fixId || typeof body.fixId !== "string") {
+    return c.json({ error: "fixId is required", status: 400 }, 400);
+  }
+  if (typeof body.priceCents !== "number" || body.priceCents <= 0) {
+    return c.json({ error: "priceCents must be a positive number", status: 400 }, 400);
+  }
+
+  const origin = c.req.header("origin") ?? "http://localhost:3000";
+  const successUrl = `${origin}/fix/${encodeURIComponent(body.fixId)}/success`;
+  const cancelUrl = `${origin}/fix/${encodeURIComponent(body.fixId)}/cancel`;
+
+  try {
+    const sessionUrl = await createCheckoutSession(
+      body.fixId,
+      body.priceCents,
+      successUrl,
+      cancelUrl,
+    );
+    if (!sessionUrl) {
+      return c.json({ error: "Failed to create checkout session", status: 500 }, 500);
+    }
+    return c.json({ url: sessionUrl });
+  } catch (err) {
+    console.error("Checkout session error:", err);
+    return c.json({ error: "Failed to create checkout session", status: 500 }, 500);
+  }
 });
 
 fix.get("/:id/patch", async (c) => {

@@ -41,7 +41,7 @@ describe("scan-queue", () => {
   it("enqueueScan uses scanId as jobId for deduplication", async () => {
     await enqueueScan("scan-dedup", "https://github.com/test/repo2");
 
-    const callArgs = addMock.mock.calls[0];
+    const callArgs = addMock.mock.calls[0]!;
     expect(callArgs[2]).toEqual({ jobId: "scan-dedup" });
   });
 

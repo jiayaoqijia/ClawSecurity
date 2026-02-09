@@ -41,7 +41,7 @@ describe("fix-queue", () => {
   it("enqueueFix uses fixId as jobId for deduplication", async () => {
     await enqueueFix("fix-dedup", "finding-002", "scan-002");
 
-    const callArgs = addMock.mock.calls[0];
+    const callArgs = addMock.mock.calls[0]!;
     expect(callArgs[2]).toEqual({ jobId: "fix-dedup" });
   });
 

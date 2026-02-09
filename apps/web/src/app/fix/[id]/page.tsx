@@ -9,8 +9,9 @@ import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SeverityBadge } from "@/components/severity-badge";
 import { DiffViewer } from "@/components/diff-viewer";
-import { CreditCard, Wallet, FileCode, DollarSign, Loader2 } from "lucide-react";
-import { purchaseFix, ApiError } from "@/lib/api";
+import { UsdcPayment } from "@/components/usdc-payment";
+import { CreditCard, FileCode, DollarSign, Loader2 } from "lucide-react";
+import { createStripeCheckout, ApiError } from "@/lib/api";
 import { mockFix, mockFindings } from "@/lib/mock-data";
 
 function FixSkeleton() {
@@ -51,19 +52,19 @@ export default function FixPreviewPage() {
   const fix = mockFix;
   const finding = mockFindings.find((f) => f.id === fix.findingId);
 
-  async function handlePurchase(method: "stripe" | "crypto") {
+  async function handleStripeCheckout() {
     setPayError(null);
-    setIsPaying(method);
+    setIsPaying("stripe");
     try {
-      await purchaseFix(params.id, method);
-      setPaid(true);
+      const priceCents = Math.round(fix.price * 100);
+      const { url } = await createStripeCheckout(params.id, priceCents);
+      window.location.href = url;
     } catch (err) {
       const message =
         err instanceof ApiError
           ? err.message
           : "Payment failed. Please try again.";
       setPayError(message);
-    } finally {
       setIsPaying(null);
     }
   }
@@ -152,12 +153,12 @@ export default function FixPreviewPage() {
               Payment successful! Your fix patch is ready.
             </div>
           ) : (
-            <div className="mt-6 grid gap-3 sm:grid-cols-2">
+            <div className="mt-6 space-y-4">
               <Button
                 className="w-full"
                 size="lg"
                 disabled={isPaying !== null}
-                onClick={() => handlePurchase("stripe")}
+                onClick={handleStripeCheckout}
               >
                 {isPaying === "stripe" ? (
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -166,20 +167,23 @@ export default function FixPreviewPage() {
                 )}
                 Pay with Stripe
               </Button>
-              <Button
-                variant="outline"
-                className="w-full"
-                size="lg"
-                disabled={isPaying !== null}
-                onClick={() => handlePurchase("crypto")}
-              >
-                {isPaying === "crypto" ? (
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                ) : (
-                  <Wallet className="mr-2 h-4 w-4" />
-                )}
-                Pay with USDC
-              </Button>
+
+              <div className="relative">
+                <div className="absolute inset-0 flex items-center">
+                  <Separator />
+                </div>
+                <div className="relative flex justify-center text-xs uppercase">
+                  <span className="bg-card px-2 text-muted-foreground">
+                    or pay with crypto
+                  </span>
+                </div>
+              </div>
+
+              <UsdcPayment
+                fixId={params.id}
+                amount={fix.price}
+                onSuccess={() => setPaid(true)}
+              />
             </div>
           )}
         </CardContent>

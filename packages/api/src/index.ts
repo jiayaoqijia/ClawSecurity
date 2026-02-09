@@ -6,6 +6,8 @@ import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { health } from "./routes/health.js";
 import { scan } from "./routes/scan.js";
 import { fix } from "./routes/fix.js";
+import { billing } from "./routes/billing.js";
+import { webhooks } from "./routes/webhooks.js";
 import { attachWebSocketServer } from "./ws/stream.js";
 
 const app = new Hono();
@@ -24,6 +26,8 @@ app.onError((err, c) => {
 app.route("/health", health);
 app.route("/api/v1/scan", scan);
 app.route("/api/v1/fix", fix);
+app.route("/api/v1/billing", billing);
+app.route("/api/v1/webhooks", webhooks);
 
 // Start server
 const port = parseInt(process.env["PORT"] ?? "3001", 10);

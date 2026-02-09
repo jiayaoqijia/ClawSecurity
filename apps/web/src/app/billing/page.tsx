@@ -1,120 +1,231 @@
+"use client";
+
+import { useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
-import { CreditCard, Wallet, Receipt } from "lucide-react";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { CreditCard, Wallet, Receipt, Download, Filter } from "lucide-react";
+import { useBillingStats, useBillingHistory } from "@/lib/hooks/use-billing";
+import type { BillingHistoryItem } from "@/lib/api";
 
-const mockPayments = [
-  {
-    id: "p1",
-    date: "2026-02-09",
-    description: "Fix: SQL Injection in user query",
-    loc: 8,
-    amount: 0.08,
-    method: "stripe",
-    status: "paid",
-  },
-  {
-    id: "p2",
-    date: "2026-02-08",
-    description: "Fix: Prototype pollution via merge",
-    loc: 12,
-    amount: 0.12,
-    method: "usdc",
-    status: "paid",
-  },
-  {
-    id: "p3",
-    date: "2026-02-07",
-    description: "Fix: Missing rate limiting on auth",
-    loc: 24,
-    amount: 0.24,
-    method: "stripe",
-    status: "paid",
-  },
-];
+function exportCsv(history: BillingHistoryItem[]) {
+  const header = "ID,Fix ID,Amount,Method,Status,Date";
+  const rows = history.map(
+    (p) =>
+      `${p.id},${p.fixId},${p.amount.toFixed(2)},${p.method},${p.status},${p.createdAt}`,
+  );
+  const csv = [header, ...rows].join("\n");
+  const blob = new Blob([csv], { type: "text/csv" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "clawsec-billing-history.csv";
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function StatsSkeleton() {
+  return (
+    <div className="grid gap-4 sm:grid-cols-3">
+      {Array.from({ length: 3 }).map((_, i) => (
+        <Card key={i}>
+          <CardHeader className="pb-2">
+            <Skeleton className="h-4 w-24" />
+          </CardHeader>
+          <CardContent>
+            <Skeleton className="h-8 w-16" />
+          </CardContent>
+        </Card>
+      ))}
+    </div>
+  );
+}
+
+function HistorySkeleton() {
+  return (
+    <div className="space-y-0">
+      {Array.from({ length: 3 }).map((_, i) => (
+        <div key={i}>
+          <div className="flex items-center justify-between py-3">
+            <div className="space-y-2">
+              <Skeleton className="h-4 w-48" />
+              <Skeleton className="h-3 w-32" />
+            </div>
+            <div className="flex items-center gap-3">
+              <Skeleton className="h-5 w-16" />
+              <Skeleton className="h-4 w-12" />
+            </div>
+          </div>
+          {i < 2 && <Separator />}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+const methodLabels: Record<string, string> = {
+  all: "All Methods",
+  stripe: "Stripe",
+  crypto: "USDC",
+};
 
 export default function BillingPage() {
-  const totalSpent = mockPayments.reduce((sum, p) => sum + p.amount, 0);
-  const totalLoc = mockPayments.reduce((sum, p) => sum + p.loc, 0);
+  const [days, setDays] = useState<number | undefined>(undefined);
+  const [method, setMethod] = useState<string | undefined>(undefined);
+
+  const { stats, isLoading: statsLoading } = useBillingStats();
+  const { history, isLoading: historyLoading } = useBillingHistory({
+    days,
+    method,
+  });
+
+  const daysValue = days?.toString() ?? "all";
 
   return (
     <div className="space-y-6">
       <div>
         <h1 className="text-3xl font-bold tracking-tight">Billing</h1>
-        <p className="text-muted-foreground">
-          Payment history and usage
-        </p>
+        <p className="text-muted-foreground">Payment history and usage</p>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-3">
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium">Total Spent</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">
-              ${totalSpent.toFixed(2)}
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium">LOC Fixed</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{totalLoc}</div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium">
-              Effective Rate
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">$0.01/LOC</div>
-          </CardContent>
-        </Card>
-      </div>
+      {statsLoading ? (
+        <StatsSkeleton />
+      ) : (
+        <div className="grid gap-4 sm:grid-cols-3">
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm font-medium">Total Spent</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">
+                ${stats?.totalSpent.toFixed(2) ?? "0.00"}
+              </div>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm font-medium">LOC Fixed</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{stats?.totalLoc ?? 0}</div>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm font-medium">
+                Effective Rate
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">
+                ${stats?.averageRate.toFixed(2) ?? "0.01"}/LOC
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      )}
 
       <Card>
         <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Receipt className="h-5 w-5" />
-            Payment History
-          </CardTitle>
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <CardTitle className="flex items-center gap-2">
+              <Receipt className="h-5 w-5" />
+              Payment History
+            </CardTitle>
+            <div className="flex items-center gap-2">
+              <Tabs
+                value={daysValue}
+                onValueChange={(v) =>
+                  setDays(v === "all" ? undefined : parseInt(v, 10))
+                }
+              >
+                <TabsList>
+                  <TabsTrigger value="all">All</TabsTrigger>
+                  <TabsTrigger value="7">7d</TabsTrigger>
+                  <TabsTrigger value="30">30d</TabsTrigger>
+                  <TabsTrigger value="90">90d</TabsTrigger>
+                </TabsList>
+              </Tabs>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="outline" size="sm" className="gap-1">
+                    <Filter className="h-3 w-3" />
+                    {methodLabels[method ?? "all"]}
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem onClick={() => setMethod(undefined)}>
+                    All Methods
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setMethod("stripe")}>
+                    Stripe
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setMethod("crypto")}>
+                    USDC
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+              <Button
+                variant="outline"
+                size="sm"
+                className="gap-1"
+                onClick={() => exportCsv(history)}
+                disabled={history.length === 0}
+              >
+                <Download className="h-3 w-3" />
+                Export CSV
+              </Button>
+            </div>
+          </div>
         </CardHeader>
         <CardContent>
-          <div className="space-y-0">
-            {mockPayments.map((payment, i) => (
-              <div key={payment.id}>
-                <div className="flex items-center justify-between py-3">
-                  <div className="space-y-1">
-                    <p className="text-sm font-medium">
-                      {payment.description}
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                      {payment.date} &middot; {payment.loc} LOC
-                    </p>
+          {historyLoading ? (
+            <HistorySkeleton />
+          ) : history.length === 0 ? (
+            <p className="py-8 text-center text-sm text-muted-foreground">
+              No payments found for the selected filters.
+            </p>
+          ) : (
+            <div className="space-y-0">
+              {history.map((payment, i) => (
+                <div key={payment.id}>
+                  <div className="flex items-center justify-between py-3">
+                    <div className="space-y-1">
+                      <p className="text-sm font-medium">
+                        Fix {payment.fixId.slice(0, 8)}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {new Date(payment.createdAt).toLocaleDateString()}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <Badge variant="outline" className="gap-1">
+                        {payment.method === "stripe" ? (
+                          <CreditCard className="h-3 w-3" />
+                        ) : (
+                          <Wallet className="h-3 w-3" />
+                        )}
+                        {payment.method === "stripe" ? "Stripe" : "USDC"}
+                      </Badge>
+                      <span className="font-mono text-sm font-medium">
+                        ${payment.amount.toFixed(2)}
+                      </span>
+                    </div>
                   </div>
-                  <div className="flex items-center gap-3">
-                    <Badge variant="outline" className="gap-1">
-                      {payment.method === "stripe" ? (
-                        <CreditCard className="h-3 w-3" />
-                      ) : (
-                        <Wallet className="h-3 w-3" />
-                      )}
-                      {payment.method === "stripe" ? "Stripe" : "USDC"}
-                    </Badge>
-                    <span className="font-mono text-sm font-medium">
-                      ${payment.amount.toFixed(2)}
-                    </span>
-                  </div>
+                  {i < history.length - 1 && <Separator />}
                 </div>
-                {i < mockPayments.length - 1 && <Separator />}
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
         </CardContent>
       </Card>
     </div>

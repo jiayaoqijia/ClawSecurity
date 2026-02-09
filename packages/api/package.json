@@ -11,6 +11,7 @@
     "dev": "tsx watch src/index.ts"
   },
   "dependencies": {
+    "@clawsec/payment": "workspace:*",
     "@clawsec/shared": "workspace:*",
     "@clawsec/worker": "workspace:*",
     "@hono/node-server": "^1.14.0",

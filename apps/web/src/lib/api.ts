@@ -110,9 +110,58 @@ export function purchaseFix(
   });
 }
 
+export interface CheckoutSessionResponse {
+  url: string;
+}
+
+export function createStripeCheckout(
+  fixId: string,
+  priceCents: number,
+): Promise<CheckoutSessionResponse> {
+  return apiFetch<CheckoutSessionResponse>("/api/v1/fix/checkout", {
+    method: "POST",
+    body: JSON.stringify({ fixId, priceCents }),
+  });
+}
+
 export function getFixPatch(fixId: string): Promise<FixPatchResponse> {
   return apiFetch<FixPatchResponse>(
     `/api/v1/fix/${encodeURIComponent(fixId)}/patch`,
+  );
+}
+
+// --- Billing endpoints ---
+
+export interface BillingStatsResponse {
+  totalSpent: number;
+  totalLoc: number;
+  paymentCount: number;
+  averageRate: number;
+}
+
+export interface BillingHistoryItem {
+  id: string;
+  fixId: string;
+  amount: number;
+  method: string;
+  status: string;
+  createdAt: string;
+}
+
+export function getBillingStats(): Promise<BillingStatsResponse> {
+  return apiFetch<BillingStatsResponse>("/api/v1/billing");
+}
+
+export function getBillingHistory(opts?: {
+  days?: number;
+  method?: string;
+}): Promise<BillingHistoryItem[]> {
+  const params = new URLSearchParams();
+  if (opts?.days != null) params.set("days", String(opts.days));
+  if (opts?.method) params.set("method", opts.method);
+  const qs = params.toString();
+  return apiFetch<BillingHistoryItem[]>(
+    `/api/v1/billing/history${qs ? `?${qs}` : ""}`,
   );
 }
 
