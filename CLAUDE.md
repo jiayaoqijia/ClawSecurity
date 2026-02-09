@@ -25,7 +25,7 @@
 - Runtime baseline: Node **22+**, pnpm **10+**
 - Install deps: `pnpm install`
 - Type-check/build: `pnpm build` (or `pnpm check` for type-check only)
-- Tests: `pnpm test` (vitest, 779 tests across 76 test files)
+- Tests: `pnpm test` (vitest, 904 tests across 82 test files)
 - CLI: `pnpm --filter @clawsec/cli` or `npx clawsec scan <path>`
 - Dev API: `pnpm dev` (port 3001)
 - Dev frontend: `pnpm dev:web` (port 3000)
@@ -45,7 +45,7 @@
 - Naming: match source names with `*.test.ts`; e2e in `*.e2e.test.ts`.
 - Run `pnpm test` before pushing when you touch logic.
 - Mock external dependencies (execa, Stripe SDK, Viem) using `vi.mock()`.
-- Current: 779 tests across shared (32), scanner (74), fixer (74), payment (38), api (444), worker (64), cli (53).
+- Current: 904 tests across shared (32), scanner (80), fixer (90), payment (38), api (496), worker (76), cli (53), web (39).
 
 ## Commit Rules
 
@@ -97,3 +97,4 @@
 - Phase 7 (Integrations + Automation): Done -- GitHub webhooks (HMAC-SHA256), GitHub OAuth, scheduled scans (cron + Temporal), notifications, report export (JSON/MD/HTML), Drizzle migrations, 628 tests
 - Phase 8 (Frontend + CLI): Done -- integrations/schedules/settings pages, API client + hooks, CLI schedule/integration/settings commands, test expansion to 700
 - Phase 9 (Hardening + Docs): Done -- GitHub OAuth authorize route, shared type exports, Zod request validation, OpenAPI 3.1 spec update (30+ endpoints), E2E integration tests, unit test expansion to 779
+- Phase 10 (Coverage + Features): Done -- GitHub PR comment posting, frontend test infra + API client/utils tests, user-service + WebSocket stream tests, deep test expansion across auth/fixer/worker/scanner to 904

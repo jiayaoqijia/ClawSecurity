@@ -32,18 +32,19 @@ Web Dashboard (Next.js)  -->  Queen API (Hono)  -->  Worker Pool (Claude Code)
 
 ## Current Status
 
-**Phases 1-9 complete.** All packages built, tested, and integrated end-to-end.
+**Phases 1-10 complete.** All packages built, tested, and integrated end-to-end.
 
 | Package | Purpose | Tests |
 |---------|---------|-------|
 | `@clawsec/shared` | DB schema (Drizzle), types, migrations | 32 |
-| `@clawsec/scanner` | Semgrep, Trivy, osv-scanner + 12 custom rules | 74 |
-| `@clawsec/fixer` | Patch generation, verification, LOC pricing, redactor | 74 |
+| `@clawsec/scanner` | Semgrep, Trivy, osv-scanner + 12 custom rules | 80 |
+| `@clawsec/fixer` | Patch generation, verification, LOC pricing, redactor | 90 |
 | `@clawsec/payment` | Stripe Meters + USDC escrow on Base L2 | 38 |
-| `@clawsec/api` | Hono REST API + auth + GitHub + schedules + notifications + Zod validation | 444 |
-| `@clawsec/worker` | Temporal workflows + E2B sandbox + scheduled scans | 64 |
+| `@clawsec/api` | Hono REST API + auth + GitHub + schedules + notifications + Zod validation | 496 |
+| `@clawsec/worker` | Temporal workflows + E2B sandbox + scheduled scans | 76 |
 | `@clawsec/cli` | `clawsec scan/fix/report/schedule/integration/settings` | 53 |
-| **Total** | | **779** |
+| `apps/web` | Next.js dashboard -- API client, utils | 39 |
+| **Total** | | **904** |
 
 **Dashboard** (`apps/web`): Next.js 16 + shadcn/ui, dark-mode-first. Pages: Dashboard, Scans, Scan Detail, Fixes, Fix Preview (react-diff-viewer), Monitor (Xterm.js), Billing, Integrations (GitHub repos), Schedules (cron scans), Settings (notifications). API client with WebSocket streaming, OWASP radar chart, loading skeletons, error boundaries.
 
