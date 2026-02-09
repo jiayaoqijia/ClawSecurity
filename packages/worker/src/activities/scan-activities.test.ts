@@ -1,8 +1,29 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-// Mock execa before importing the module
-vi.mock("execa", () => ({
-  execa: vi.fn().mockResolvedValue({ stdout: "", stderr: "", exitCode: 0 }),
+const { mockExec, mockDestroy } = vi.hoisted(() => ({
+  mockExec: vi.fn().mockResolvedValue({ stdout: "", stderr: "", exitCode: 0 }),
+  mockDestroy: vi.fn().mockResolvedValue(undefined),
+}));
+
+// Mock log-publisher before importing the module
+vi.mock("../log-publisher.js", () => ({
+  publishLog: vi.fn(),
+}));
+
+// Mock worker load tracking
+vi.mock("../worker.js", () => ({
+  incrementLoad: vi.fn(),
+  decrementLoad: vi.fn(),
+}));
+
+// Mock sandbox module
+vi.mock("../sandbox/index.js", () => ({
+  createSandboxProvider: vi.fn().mockResolvedValue({
+    exec: mockExec,
+    upload: vi.fn(),
+    download: vi.fn(),
+    destroy: mockDestroy,
+  }),
 }));
 
 // Mock @clawsec/scanner
@@ -36,9 +57,9 @@ vi.mock("node:fs/promises", () => ({
 }));
 
 import { cloneRepo, runScan, cleanupWorkDir } from "./scan-activities.js";
-import { execa } from "execa";
 import { scanTarget } from "@clawsec/scanner";
 import { rm } from "node:fs/promises";
+import { publishLog } from "../log-publisher.js";
 
 describe("scan-activities", () => {
   beforeEach(() => {
@@ -46,10 +67,10 @@ describe("scan-activities", () => {
   });
 
   describe("cloneRepo", () => {
-    it("should call git clone with --depth 1", async () => {
+    it("should call sandbox exec with git clone args", async () => {
       await cloneRepo("https://github.com/test/repo.git", "/tmp/workdir");
 
-      expect(execa).toHaveBeenCalledWith("git", [
+      expect(mockExec).toHaveBeenCalledWith("git", [
         "clone",
         "--depth",
         "1",
@@ -59,11 +80,28 @@ describe("scan-activities", () => {
     });
 
     it("should propagate git clone errors", async () => {
-      vi.mocked(execa).mockRejectedValueOnce(new Error("clone failed"));
+      mockExec.mockRejectedValueOnce(new Error("clone failed"));
 
       await expect(
         cloneRepo("https://bad-url.example", "/tmp/workdir"),
       ).rejects.toThrow("clone failed");
+    });
+
+    it("should publish logs when jobId is provided", async () => {
+      await cloneRepo("https://github.com/test/repo.git", "/tmp/workdir", "job-123");
+
+      expect(publishLog).toHaveBeenCalledWith(
+        "job-123",
+        "cloneRepo",
+        "info",
+        expect.stringContaining("Cloning"),
+      );
+      expect(publishLog).toHaveBeenCalledWith(
+        "job-123",
+        "cloneRepo",
+        "info",
+        "Clone completed",
+      );
     });
   });
 
@@ -85,12 +123,34 @@ describe("scan-activities", () => {
         engines: ["semgrep", "trivy"],
       });
     });
+
+    it("should publish logs when jobId is provided", async () => {
+      await runScan("/tmp/workdir", undefined, "job-456");
+
+      expect(publishLog).toHaveBeenCalledWith(
+        "job-456",
+        "runScan",
+        "info",
+        expect.stringContaining("Starting scan"),
+      );
+      expect(publishLog).toHaveBeenCalledWith(
+        "job-456",
+        "runScan",
+        "info",
+        expect.stringContaining("Scan complete"),
+      );
+    });
   });
 
   describe("cleanupWorkDir", () => {
-    it("should remove the directory recursively", async () => {
+    it("should remove the directory recursively and destroy sandbox", async () => {
+      // Trigger sandbox creation first
+      await cloneRepo("https://github.com/test/repo.git", "/tmp/clawsec-scan-123");
+      vi.clearAllMocks();
+
       await cleanupWorkDir("/tmp/clawsec-scan-123");
 
+      expect(mockDestroy).toHaveBeenCalled();
       expect(rm).toHaveBeenCalledWith("/tmp/clawsec-scan-123", {
         recursive: true,
         force: true,

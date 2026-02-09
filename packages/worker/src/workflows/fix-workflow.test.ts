@@ -15,7 +15,7 @@ vi.mock("@temporalio/workflow", () => ({
 
 // We need to get references to the mocked activity functions
 const { proxyActivities } = await import("@temporalio/workflow");
-const activities = vi.mocked(proxyActivities)() as unknown as {
+const activities = vi.mocked(proxyActivities)({} as never) as unknown as {
   readSourceFile: ReturnType<typeof vi.fn>;
   generatePatch: ReturnType<typeof vi.fn>;
   verifyPatch: ReturnType<typeof vi.fn>;

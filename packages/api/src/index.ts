@@ -8,6 +8,8 @@ import { scan } from "./routes/scan.js";
 import { fix } from "./routes/fix.js";
 import { billing } from "./routes/billing.js";
 import { webhooks } from "./routes/webhooks.js";
+import { workers } from "./routes/workers.js";
+import { pool } from "./routes/pool.js";
 import { attachWebSocketServer } from "./ws/stream.js";
 
 const app = new Hono();
@@ -28,6 +30,8 @@ app.route("/api/v1/scan", scan);
 app.route("/api/v1/fix", fix);
 app.route("/api/v1/billing", billing);
 app.route("/api/v1/webhooks", webhooks);
+app.route("/api/v1/workers", workers);
+app.route("/api/v1/pool", pool);
 
 // Start server
 const port = parseInt(process.env["PORT"] ?? "3001", 10);

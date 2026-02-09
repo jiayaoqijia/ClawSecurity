@@ -165,4 +165,33 @@ export function getBillingHistory(opts?: {
   );
 }
 
+// --- Worker endpoints ---
+
+export interface WorkerResponse {
+  id: string;
+  name: string | null;
+  status: string;
+  lastHeartbeat: string | null;
+  capacity: Record<string, unknown> | null;
+  currentJobId: string | null;
+}
+
+export function getWorkers(): Promise<WorkerResponse[]> {
+  return apiFetch<WorkerResponse[]>("/api/v1/workers");
+}
+
+// --- Pool endpoints ---
+
+export interface PoolStatusResponse {
+  activeWorkers: number;
+  totalWorkers: number;
+  queueDepth: number;
+  avgScanTimeMs: number;
+  utilization: number;
+}
+
+export function getPoolStatus(): Promise<PoolStatusResponse> {
+  return apiFetch<PoolStatusResponse>("/api/v1/pool");
+}
+
 export { API_BASE };

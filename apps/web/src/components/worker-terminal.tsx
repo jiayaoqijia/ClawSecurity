@@ -12,6 +12,35 @@ interface WorkerTerminalProps {
   className?: string;
 }
 
+const levelColors: Record<string, string> = {
+  info: "\x1b[36m",
+  warn: "\x1b[33m",
+  error: "\x1b[31m",
+  debug: "\x1b[90m",
+};
+
+/** Format a structured log entry into a terminal-friendly ANSI string. */
+function formatLogEntry(raw: string): string {
+  try {
+    const msg = JSON.parse(raw) as {
+      type?: string;
+      data?: { timestamp?: string; source?: string; level?: string; message?: string };
+    };
+    const entry = msg.data ?? msg;
+    const d = entry as Record<string, unknown>;
+    const ts = typeof d["timestamp"] === "string" ? d["timestamp"] : "";
+    const source = typeof d["source"] === "string" ? d["source"] : "";
+    const level = typeof d["level"] === "string" ? d["level"] : "info";
+    const message = typeof d["message"] === "string" ? d["message"] : raw;
+
+    const color = levelColors[level] ?? "\x1b[36m";
+    const short = ts.slice(11, 19); // HH:MM:SS from ISO string
+    return `\x1b[90m${short}\x1b[0m ${color}[${level.toUpperCase()}]\x1b[0m \x1b[34m${source}\x1b[0m ${message}`;
+  } catch {
+    return raw;
+  }
+}
+
 function TerminalInner({ lines, websocketUrl, className }: WorkerTerminalProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const terminalRef = useRef<XTermTerminal | null>(null);
@@ -80,7 +109,8 @@ function TerminalInner({ lines, websocketUrl, className }: WorkerTerminalProps) 
       if (websocketUrl) {
         ws = new WebSocket(websocketUrl);
         ws.onmessage = (event) => {
-          terminal?.write(String(event.data));
+          const formatted = formatLogEntry(String(event.data));
+          terminal?.writeln(formatted);
         };
         ws.onerror = () => {
           terminal?.writeln("\r\n\x1b[31m[Connection error]\x1b[0m");

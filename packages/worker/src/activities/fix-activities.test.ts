@@ -1,9 +1,27 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import type { Finding } from "@clawsec/shared";
 
-// Mock node:fs/promises
-vi.mock("node:fs/promises", () => ({
-  readFile: vi.fn(),
+// Mock log-publisher before importing the module
+vi.mock("../log-publisher.js", () => ({
+  publishLog: vi.fn(),
+}));
+
+// Mock worker load tracking
+vi.mock("../worker.js", () => ({
+  incrementLoad: vi.fn(),
+  decrementLoad: vi.fn(),
+}));
+
+const mockDownload = vi.fn();
+
+// Mock sandbox module
+vi.mock("../sandbox/index.js", () => ({
+  createSandboxProvider: vi.fn().mockResolvedValue({
+    exec: vi.fn(),
+    upload: vi.fn(),
+    download: mockDownload,
+    destroy: vi.fn(),
+  }),
 }));
 
 // Mock @clawsec/fixer
@@ -13,7 +31,6 @@ vi.mock("@clawsec/fixer", () => ({
   quoteFromDiff: vi.fn(),
 }));
 
-const { readFile } = await import("node:fs/promises");
 const { generatePatch: genPatch, verifyPatch: verPatch, quoteFromDiff } =
   await import("@clawsec/fixer");
 const {
@@ -28,8 +45,8 @@ describe("readSourceFile", () => {
     vi.clearAllMocks();
   });
 
-  it("builds a finding from provided data and reads source", async () => {
-    vi.mocked(readFile).mockResolvedValue("const x = 1;");
+  it("builds a finding from provided data and reads source via sandbox", async () => {
+    mockDownload.mockResolvedValue("const x = 1;");
 
     const result = await readSourceFile("f-001", "s-001", {
       engine: "semgrep",
@@ -48,12 +65,10 @@ describe("readSourceFile", () => {
     expect(result.finding.ruleId).toBe("xss-001");
     expect(result.sourceCode).toBe("const x = 1;");
     expect(result.filePath).toBe("src/app.ts");
-    expect(readFile).toHaveBeenCalledWith("src/app.ts", "utf-8");
+    expect(mockDownload).toHaveBeenCalledWith("src/app.ts");
   });
 
   it("uses defaults when findingData is not provided", async () => {
-    vi.mocked(readFile).mockResolvedValue("");
-
     const result = await readSourceFile("f-002", "s-002");
 
     expect(result.finding.engine).toBe("semgrep");
@@ -77,11 +92,11 @@ describe("readSourceFile", () => {
     });
 
     expect(result.sourceCode).toBe("");
-    expect(readFile).not.toHaveBeenCalled();
+    expect(mockDownload).not.toHaveBeenCalled();
   });
 
   it("propagates file read errors", async () => {
-    vi.mocked(readFile).mockRejectedValue(new Error("ENOENT"));
+    mockDownload.mockRejectedValue(new Error("ENOENT"));
 
     await expect(
       readSourceFile("f-004", "s-004", {

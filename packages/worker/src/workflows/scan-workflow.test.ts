@@ -15,7 +15,7 @@ vi.mock("@temporalio/workflow", () => ({
 }));
 
 const { proxyActivities } = await import("@temporalio/workflow");
-const activities = vi.mocked(proxyActivities)() as unknown as {
+const activities = vi.mocked(proxyActivities)({} as never) as unknown as {
   cloneRepo: ReturnType<typeof vi.fn>;
   runScan: ReturnType<typeof vi.fn>;
   cleanupWorkDir: ReturnType<typeof vi.fn>;
