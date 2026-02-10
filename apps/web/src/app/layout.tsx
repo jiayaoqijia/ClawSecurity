@@ -5,6 +5,7 @@ import { ThemeProvider } from "@/components/theme-provider";
 import { Web3Provider } from "@/components/web3-provider";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Sidebar } from "@/components/sidebar";
+import { Footer } from "@/components/footer";
 import Image from "next/image";
 import "./globals.css";
 
@@ -69,6 +70,7 @@ gtag('config', 'G-MXEHZ0K2E5');`}
                   <ThemeToggle />
                 </header>
                 <main className="flex-1 overflow-y-auto p-6">{children}</main>
+                <Footer />
               </div>
             </div>
           </Web3Provider>

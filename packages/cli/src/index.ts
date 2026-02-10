@@ -13,7 +13,8 @@ const program = new Command();
 program
   .name("clawsec")
   .description("ClawSecurity — security scanning and remediation CLI")
-  .version("0.1.0");
+  .version("0.1.0")
+  .addHelpText("after", "\nDISCLAIMER: ClawSecurity is provided \"as is\" without warranty. Scan results and patches are informational only and do not constitute professional security advice. Use at your own risk.");
 
 registerScanCommand(program);
 registerFixCommand(program);

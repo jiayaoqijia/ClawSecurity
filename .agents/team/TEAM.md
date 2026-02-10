@@ -33,7 +33,7 @@ Create an Agent Team of specialized teammates to build the ClawSecurity platform
 ### fixer-dev (Surgeon Builder)
 - **Model:** claude-opus-4-6
 - **Role:** Builds the remediation engine -- patch generation, verification, pricing
-- **Skills:** Claude Code integration, diff generation, LOC counting, anti-fraud
+- **Skills:** Agent integration, diff generation, LOC counting, anti-fraud
 - **Scope:** `packages/fixer/`, `packages/worker/`
 
 ### payment-dev (Treasurer Builder)

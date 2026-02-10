@@ -179,6 +179,11 @@ export default function FixPreviewPage() {
           )}
         </CardContent>
       </Card>
+
+      <p className="text-center text-xs text-muted-foreground/60">
+        Review all patches carefully in a development environment before applying.
+        Patches are suggestions only and may introduce new issues. Use at your own risk.
+      </p>
     </div>
   );
 }

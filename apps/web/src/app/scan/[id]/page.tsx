@@ -275,6 +275,11 @@ export default function ScanResultsPage() {
           </Table>
         </CardContent>
       </Card>
+
+      <p className="text-center text-xs text-muted-foreground/60">
+        Results are informational only and do not constitute professional security advice.
+        Review all findings independently before taking action.
+      </p>
     </div>
   );
 }

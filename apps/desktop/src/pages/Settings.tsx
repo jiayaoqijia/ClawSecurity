@@ -262,6 +262,21 @@ export function Settings() {
           </label>
         </div>
       </section>
+      {/* Legal */}
+      <section className="rounded-lg border border-zinc-800 bg-zinc-900 p-4">
+        <h2 className="mb-3 text-sm font-medium text-zinc-200">Legal</h2>
+        <p className="text-xs text-zinc-500">
+          ClawSecurity is provided &quot;as is&quot; without warranty. Scan results and
+          patches are informational only and do not constitute professional security
+          advice. Review all findings independently before taking action. Use at your
+          own risk.
+        </p>
+        <div className="mt-3 flex gap-3 text-xs">
+          <a href="https://clawsecurity.io/terms" target="_blank" rel="noopener noreferrer" className="text-emerald-500 hover:text-emerald-400">Terms of Service</a>
+          <a href="https://clawsecurity.io/privacy" target="_blank" rel="noopener noreferrer" className="text-emerald-500 hover:text-emerald-400">Privacy Policy</a>
+          <a href="https://clawsecurity.io/disclaimer" target="_blank" rel="noopener noreferrer" className="text-emerald-500 hover:text-emerald-400">Disclaimer</a>
+        </div>
+      </section>
     </div>
   );
 }

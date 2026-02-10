@@ -233,6 +233,19 @@ export default function LandingPage() {
           </Button>
         </div>
       </section>
+
+      {/* Legal Footer */}
+      <footer className="border-t border-border pt-8 text-center text-xs text-muted-foreground">
+        <nav className="flex flex-wrap items-center justify-center gap-4">
+          <Link href="/terms" className="hover:text-foreground transition-colors">Terms of Service</Link>
+          <Link href="/privacy" className="hover:text-foreground transition-colors">Privacy Policy</Link>
+          <Link href="/disclaimer" className="hover:text-foreground transition-colors">Disclaimer</Link>
+        </nav>
+        <p className="mt-3 text-muted-foreground/60">
+          &copy; {new Date().getFullYear()} ClawSecurity. All rights reserved. Scan results and
+          patches are informational only. Use at your own risk.
+        </p>
+      </footer>
     </div>
   );
 }

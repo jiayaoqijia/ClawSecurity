@@ -2,19 +2,19 @@
 
 > Free security scanning for OpenClaw agents and users. Subscription-based remediation (Free / Pro $19/mo / Enterprise $99/mo).
 
-ClawSecurity is a security scanning and remediation platform built for the [OpenClaw](https://github.com/openclaw/openclaw) ecosystem. It uses an "Ant Colony" architecture -- a central Queen API coordinates a swarm of remote Claude Code worker agents that perform scanning and fixing.
+ClawSecurity is a security scanning and remediation platform built for the [OpenClaw](https://github.com/openclaw/openclaw) ecosystem. It uses an "Ant Colony" architecture -- a central Queen API coordinates a swarm of remote automated worker agents that perform scanning and fixing.
 
 ## How It Works
 
 1. **Scan (Free)** -- Submit a repo and get a comprehensive security assessment using Semgrep, Trivy, and osv-scanner
 2. **Preview** -- See a redacted diff showing what will be fixed
 3. **Subscribe** -- Choose a plan: Free (scans only), Pro ($19/mo, 5 fixes/month), or Enterprise ($99/mo, unlimited). Pay via Stripe or USDC on Base L2
-4. **Fix** -- Download and apply the patch, or let a Claude Code worker apply it automatically
+4. **Fix** -- Download and apply the patch, or let a worker agent apply it automatically
 
 ## Architecture
 
 ```
-Web Dashboard (Next.js)  -->  Queen API (Hono)  -->  Worker Pool (Claude Code)
+Web Dashboard (Next.js)  -->  Queen API (Hono)  -->  Worker Pool (Agents)
                                     |
                               BullMQ + Temporal
                                     |

@@ -102,7 +102,7 @@ Anthropic's red team disclosed 500+ high-severity zero-day vulnerabilities disco
 1. **Dashboard** - Security health score, active scans, recent findings, cost savings
 2. **Scan Results** - Findings list with severity badges, file locations, OWASP mapping
 3. **Diff Preview** - Split view: vulnerable (red) vs fixed (green). Redacted for free tier
-4. **Agent Monitor** - Live xterm.js terminals showing Claude Code workers in action
+4. **Agent Monitor** - Live xterm.js terminals showing agent workers in action
 5. **Billing** - Subscription management, usage tracking (X/5 fixes used), Stripe + USDC options
 6. **Pricing** - Three-tier plan comparison (Free/Pro/Enterprise) with checkout CTAs
 7. **Reports** - Exportable PDF/HTML security reports with executive summary
@@ -198,12 +198,12 @@ Anthropic's red team disclosed 500+ high-severity zero-day vulnerabilities disco
 - **Process:** Verify active subscription + usage limits, release full patch, increment fix usage
 - **Model:** claude-haiku-4-5 (simple transactional logic)
 
-### 3.3 Remote Claude Code Workers
+### 3.3 Remote agent Workers
 
-**Architecture:** Temporal workflows orchestrating Claude Code instances in sandboxed environments.
+**Architecture:** Temporal workflows orchestrating agent instances in sandboxed environments.
 
 **Worker Node Stack:**
-- Docker container with: `claude-code`, `git`, `semgrep`, `bandit`, `trivy`, `node`
+- Docker container with: `git`, `semgrep`, `bandit`, `trivy`, `node`
 - Sandboxed via E2B (Firecracker microVMs) or Fly.io Machines
 - Each worker runs in ephemeral microVM (~150ms boot, <5MiB overhead)
 - Network: strict egress controls (package registries only)
@@ -218,7 +218,7 @@ Anthropic's red team disclosed 500+ high-severity zero-day vulnerabilities disco
 1. Worker polls Temporal task queue
 2. Receives scan/fix job with repo URL + findings
 3. Clones repo into sandboxed filesystem
-4. Runs Claude Code with specific security instructions
+4. Runs agent with specific security instructions
 5. Streams logs via Redis pub/sub to WebSocket
 6. Reports results back to Temporal workflow
 7. MicroVM destroyed after completion
@@ -269,9 +269,9 @@ ClawSecurity integrates with OpenClaw at three levels:
 ### 4.2 As a Standalone Platform
 - Web dashboard for scan results and fix management
 - API for programmatic scanning (CI/CD integration)
-- Claude Code worker fleet for automated fixes
+- agent worker fleet for automated fixes
 
-### 4.3 As a Claude Code Skill
+### 4.3 As a agent Skill
 - `/scan` - Run security scan on current project
 - `/fix` - Generate and apply security fix
 - `/security-report` - Generate comprehensive security report
@@ -572,16 +572,16 @@ clawsecurity/
 │   ├── worker/                 # Remote CC worker runtime
 │   │   ├── temporal/           # Temporal workflow definitions
 │   │   ├── sandbox/            # E2B/Firecracker integration
-│   │   └── agent/              # Claude Code wrapper
+│   │   └── agent/              # agent wrapper
 │   └── shared/                 # Shared types, utilities
 ├── contracts/                  # Solidity contracts (escrow + subscription)
 │   ├── src/                    # Contract source (ClawEscrow.sol, ClawSubscription.sol)
 │   ├── test/                   # Foundry tests
 │   └── script/                 # Deployment scripts
 ├── openclaw/                   # OpenClaw submodule (reference)
-├── .claude/                    # Claude Code config
+├── .claude/                    # agent config
 │   ├── settings.json           # Agent teams enabled
-│   └── skills/                 # Claude Code skills
+│   └── skills/                 # agent skills
 ├── .agents/                    # Agent team definitions
 │   └── skills/                 # PR workflow skills
 ├── infra/                      # Deployment configs
@@ -610,7 +610,7 @@ clawsecurity/
 5. WebSocket streaming for live scan progress
 
 ### Phase 3: Remediation Engine (Week 5-6)
-1. Claude Code integration for patch generation
+1. agent integration for patch generation
 2. Patch verification pipeline (re-scan after fix)
 3. LOC counter with anti-fraud checks
 4. Preview endpoint with redacted diffs

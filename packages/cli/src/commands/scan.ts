@@ -102,6 +102,8 @@ export function registerScanCommand(program: Command): void {
           formatTable(result, severityFilter);
           console.log();
           printSummary(result);
+          console.log();
+          console.log("\x1b[2mDISCLAIMER: Results are informational only. Review all findings independently. Use at your own risk.\x1b[0m");
         }
 
         // Exit code 1 if critical or high findings found
