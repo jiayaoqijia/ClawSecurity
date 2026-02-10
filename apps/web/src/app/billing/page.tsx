@@ -108,7 +108,6 @@ export default function BillingPage() {
   const daysValue = days?.toString() ?? "all";
   const tier = subscription?.tier ?? "free";
   const isFreeTier = tier === "free";
-  const isPro = tier === "pro";
   const isEnterprise = tier === "enterprise";
 
   return (

@@ -39,8 +39,8 @@ vi.mock("@/components/ui/button", () => ({
 }));
 
 vi.mock("@/components/ui/input", () => ({
-  Input: (props: Record<string, unknown>) => {
-    const { className: _c, ...rest } = props;
+  Input: ({ className, ...rest }: Record<string, unknown>) => {
+    void className;
     return <input {...rest} />;
   },
 }));

@@ -41,8 +41,8 @@ function FixSkeleton() {
 }
 
 export default function FixPreviewPage() {
-  const params = useParams<{ id: string }>();
-  const { subscription, usage, isLoading: subLoading, isFreeTier, canAccessFixes } = useSubscription();
+  useParams<{ id: string }>();
+  const { subscription, usage, isFreeTier } = useSubscription();
 
   const fix = mockFix;
   const finding = mockFindings.find((f) => f.id === fix.findingId);

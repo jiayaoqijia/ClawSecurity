@@ -4,10 +4,7 @@ import { WorkerTerminal } from "./worker-terminal";
 
 vi.mock("next/dynamic", () => ({
   default: (loader: () => Promise<unknown>) => {
-    let Component: React.ComponentType<Record<string, unknown>> | null = null;
-    loader().then((mod) => {
-      Component = mod as React.ComponentType<Record<string, unknown>>;
-    });
+    loader().then(() => {});
     return function DynamicComponent(props: Record<string, unknown>) {
       return (
         <div data-testid="worker-terminal" data-props={JSON.stringify(props)}>
