@@ -73,8 +73,8 @@
 ## Deployment
 
 - **Railway** (production): API + Web + PostgreSQL + Redis
-  - API: `https://api-production-369f.up.railway.app` (Dockerfile: `infra/docker/Dockerfile.api`)
-  - Web: `https://web-production-f28d5.up.railway.app` (Dockerfile: `infra/docker/Dockerfile.web`)
+  - API: `https://api.clawsecurity.io` (Dockerfile: `infra/docker/Dockerfile.api`)
+  - Web: `https://clawsecurity.io` (Dockerfile: `infra/docker/Dockerfile.web`)
   - Deploy via `railway up --service <name> --ci` with project token
 - **Docker**: Build locally with `docker build -f infra/docker/Dockerfile.<service> -t clawsec-<service>:test .`
 - **CI**: GitHub Actions (`.github/workflows/ci.yml`) -- check (lint/build/test) + docker (build API + Web images)

@@ -95,8 +95,8 @@ Desktop Agent (Tauri)  ──sync──>  Queen API (same)
 
 | Service | URL |
 |---------|-----|
-| API | https://api-production-369f.up.railway.app |
-| Frontend | https://web-production-f28d5.up.railway.app |
+| API | https://api.clawsecurity.io |
+| Frontend | https://clawsecurity.io |
 
 Hosted on [Railway](https://railway.app) with PostgreSQL and Redis.
 
