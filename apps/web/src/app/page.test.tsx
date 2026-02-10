@@ -1,15 +1,15 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
-import DashboardPage from "./page";
+import LandingPage from "./page";
 
-const mockGetDashboardStats = vi.fn();
-const mockGetScans = vi.fn();
-const mockGetScanFindings = vi.fn();
-
-vi.mock("@/lib/api", () => ({
-  getDashboardStats: (...args: unknown[]) => mockGetDashboardStats(...args),
-  getScans: (...args: unknown[]) => mockGetScans(...args),
-  getScanFindings: (...args: unknown[]) => mockGetScanFindings(...args),
+vi.mock("next/link", () => ({
+  default: ({
+    children,
+    href,
+  }: {
+    children: React.ReactNode;
+    href: string;
+  }) => <a href={href}>{children}</a>,
 }));
 
 vi.mock("@/lib/utils", () => ({
@@ -23,17 +23,21 @@ vi.mock("@/components/ui/card", () => ({
   }: {
     children: React.ReactNode;
     className?: string;
-  }) => <div className={className}>{children}</div>,
-  CardContent: ({ children }: { children: React.ReactNode }) => (
-    <div>{children}</div>
+  }) => (
+    <div data-testid="card" className={className}>
+      {children}
+    </div>
   ),
-  CardHeader: ({
+  CardContent: ({
     children,
     className,
   }: {
     children: React.ReactNode;
     className?: string;
   }) => <div className={className}>{children}</div>,
+  CardHeader: ({ children }: { children: React.ReactNode }) => (
+    <div>{children}</div>
+  ),
   CardTitle: ({
     children,
     className,
@@ -43,103 +47,183 @@ vi.mock("@/components/ui/card", () => ({
   }) => <h2 className={className}>{children}</h2>,
 }));
 
-vi.mock("@/components/ui/skeleton", () => ({
-  Skeleton: ({ className }: { className?: string }) => (
-    <div data-testid="skeleton" className={className} />
-  ),
-}));
-
-vi.mock("@/components/stat-card", () => ({
-  StatCard: ({
-    title,
-    value,
+vi.mock("@/components/ui/button", () => ({
+  Button: ({
+    children,
+    asChild,
+    ...props
   }: {
-    title: string;
-    value: string | number;
-    icon?: unknown;
-    iconClassName?: string;
+    children: React.ReactNode;
+    asChild?: boolean;
+    size?: string;
+    variant?: string;
+  }) => (asChild ? <>{children}</> : <button {...props}>{children}</button>),
+}));
+
+vi.mock("@/components/ui/badge", () => ({
+  Badge: ({
+    children,
+    className,
+  }: {
+    children: React.ReactNode;
+    className?: string;
+    variant?: string;
   }) => (
-    <div data-testid="stat-card">
-      <span>{title}</span>
-      <span>{value}</span>
-    </div>
+    <span data-testid="badge" className={className}>
+      {children}
+    </span>
   ),
 }));
 
-vi.mock("@/components/finding-card", () => ({
-  FindingCard: ({ finding }: { finding: { title: string } }) => (
-    <div data-testid="finding-card">{finding.title}</div>
-  ),
+vi.mock("@/components/demo-scan-form", () => ({
+  DemoScanForm: () => <div data-testid="demo-scan-form">Demo Scan Form</div>,
 }));
 
-vi.mock("@/components/scan-form", () => ({
-  ScanForm: () => <div data-testid="scan-form">Scan Form</div>,
+vi.mock("lucide-react", () => ({
+  Shield: () => <span data-testid="icon-shield" />,
+  ScanSearch: () => <span data-testid="icon-scan" />,
+  Wrench: () => <span data-testid="icon-wrench" />,
+  Zap: () => <span data-testid="icon-zap" />,
+  Lock: () => <span data-testid="icon-lock" />,
+  GitBranch: () => <span data-testid="icon-git" />,
+  BarChart3: () => <span data-testid="icon-chart" />,
+  ArrowRight: () => <span data-testid="icon-arrow" />,
+  CheckCircle2: () => <span data-testid="icon-check" />,
 }));
 
-vi.mock("@/components/health-score", () => ({
-  HealthScore: ({ score }: { score: number }) => (
-    <div data-testid="health-score">{score}</div>
-  ),
-}));
-
-vi.mock("@/components/charts/owasp-radar", () => ({
-  OWASPRadar: () => <div data-testid="owasp-radar">OWASP Radar</div>,
-}));
-
-describe("DashboardPage", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-  });
-
-  it("renders loading skeleton initially", () => {
-    mockGetDashboardStats.mockReturnValue(new Promise(() => {}));
-    mockGetScans.mockReturnValue(new Promise(() => {}));
-    render(<DashboardPage />);
-    const skeletons = screen.getAllByTestId("skeleton");
-    expect(skeletons.length).toBeGreaterThan(0);
-  });
-
-  it("renders dashboard heading in skeleton state", () => {
-    mockGetDashboardStats.mockReturnValue(new Promise(() => {}));
-    mockGetScans.mockReturnValue(new Promise(() => {}));
-    render(<DashboardPage />);
+describe("LandingPage", () => {
+  it("renders hero heading", () => {
+    render(<LandingPage />);
     expect(
-      screen.getAllByText("Dashboard").length,
+      screen.getAllByText(/Find and fix security vulnerabilities/).length,
     ).toBeGreaterThanOrEqual(1);
   });
 
-  it("renders stat cards after loading", async () => {
-    mockGetDashboardStats.mockResolvedValue({
-      totalScans: 10,
-      criticalFindings: 3,
-      fixesApplied: 5,
-      healthScore: 85,
-    });
-    mockGetScans.mockResolvedValue([]);
-    render(<DashboardPage />);
-    const cards = await screen.findAllByTestId("stat-card");
-    expect(cards.length).toBe(4);
+  it("renders hero subtext with product name", () => {
+    render(<LandingPage />);
+    expect(
+      screen.getAllByText(/ClawSecurity scans your code/).length,
+    ).toBeGreaterThanOrEqual(1);
   });
 
-  it("renders empty state when no findings", async () => {
-    mockGetDashboardStats.mockResolvedValue({
-      totalScans: 0,
-      criticalFindings: 0,
-      fixesApplied: 0,
-      healthScore: 100,
-    });
-    mockGetScans.mockResolvedValue([]);
-    render(<DashboardPage />);
-    const noScans = await screen.findByText("No scans yet");
-    expect(noScans).toBeDefined();
+  it("renders free scan badge", () => {
+    render(<LandingPage />);
+    expect(
+      screen.getAllByText("Free security scans for every repository").length,
+    ).toBeGreaterThanOrEqual(1);
   });
 
-  it("renders error state with zeroed stats", async () => {
-    mockGetDashboardStats.mockRejectedValue(new Error("Network error"));
-    mockGetScans.mockRejectedValue(new Error("Network error"));
-    render(<DashboardPage />);
-    // After error, it should show stat cards with zeroed data
-    const cards = await screen.findAllByTestId("stat-card");
-    expect(cards.length).toBeGreaterThanOrEqual(4);
+  it("renders dashboard and pricing CTA links", () => {
+    render(<LandingPage />);
+    expect(
+      screen.getAllByText("Go to Dashboard").length,
+    ).toBeGreaterThanOrEqual(1);
+    expect(
+      screen.getAllByText("View Pricing").length,
+    ).toBeGreaterThanOrEqual(1);
+  });
+
+  it("renders stats section with four stats", () => {
+    render(<LandingPage />);
+    expect(
+      screen.getAllByText("200+").length,
+    ).toBeGreaterThanOrEqual(1);
+    expect(
+      screen.getAllByText("Security Rules").length,
+    ).toBeGreaterThanOrEqual(1);
+    expect(
+      screen.getAllByText("Scan Engines").length,
+    ).toBeGreaterThanOrEqual(1);
+    expect(
+      screen.getAllByText("<5 min").length,
+    ).toBeGreaterThanOrEqual(1);
+  });
+
+  it("renders how it works section with four steps", () => {
+    render(<LandingPage />);
+    expect(
+      screen.getAllByText("How It Works").length,
+    ).toBeGreaterThanOrEqual(1);
+    expect(
+      screen.getAllByText("Submit Your Repo").length,
+    ).toBeGreaterThanOrEqual(1);
+    expect(
+      screen.getAllByText("Automated Analysis").length,
+    ).toBeGreaterThanOrEqual(1);
+    expect(
+      screen.getAllByText("Review Findings").length,
+    ).toBeGreaterThanOrEqual(1);
+    expect(
+      screen.getAllByText("Apply Fixes").length,
+    ).toBeGreaterThanOrEqual(1);
+  });
+
+  it("renders features section with six features", () => {
+    render(<LandingPage />);
+    expect(
+      screen.getAllByText("Features").length,
+    ).toBeGreaterThanOrEqual(1);
+    expect(
+      screen.getAllByText("Multi-Engine Scanning").length,
+    ).toBeGreaterThanOrEqual(1);
+    expect(
+      screen.getAllByText("AI-Powered Remediation").length,
+    ).toBeGreaterThanOrEqual(1);
+    expect(
+      screen.getAllByText("OWASP Top 10 Coverage").length,
+    ).toBeGreaterThanOrEqual(1);
+    expect(
+      screen.getAllByText("Sandboxed Execution").length,
+    ).toBeGreaterThanOrEqual(1);
+    expect(
+      screen.getAllByText("Fast Results").length,
+    ).toBeGreaterThanOrEqual(1);
+    expect(
+      screen.getAllByText("Flexible Billing").length,
+    ).toBeGreaterThanOrEqual(1);
+  });
+
+  it("renders CTA section", () => {
+    render(<LandingPage />);
+    expect(
+      screen.getAllByText("Ready to secure your code?").length,
+    ).toBeGreaterThanOrEqual(1);
+    expect(
+      screen.getAllByText("Start Free Scan").length,
+    ).toBeGreaterThanOrEqual(1);
+    expect(
+      screen.getAllByText("Compare Plans").length,
+    ).toBeGreaterThanOrEqual(1);
+  });
+
+  it("renders try it free demo section", () => {
+    render(<LandingPage />);
+    expect(
+      screen.getAllByText("Try It Free").length,
+    ).toBeGreaterThanOrEqual(1);
+    expect(
+      screen.getAllByTestId("demo-scan-form").length,
+    ).toBeGreaterThanOrEqual(1);
+  });
+
+  it("renders cards for stats, how-it-works, and features", () => {
+    render(<LandingPage />);
+    const cards = screen.getAllByTestId("card");
+    // 4 stats + 4 how-it-works + 6 features = 14 minimum
+    expect(cards.length).toBeGreaterThanOrEqual(14);
+  });
+
+  it("links dashboard buttons to /dashboard", () => {
+    render(<LandingPage />);
+    const dashLinks = screen.getAllByText("Go to Dashboard");
+    const link = dashLinks[0].closest("a");
+    expect(link?.getAttribute("href")).toBe("/dashboard");
+  });
+
+  it("links pricing buttons to /pricing", () => {
+    render(<LandingPage />);
+    const pricingLinks = screen.getAllByText("View Pricing");
+    const link = pricingLinks[0].closest("a");
+    expect(link?.getAttribute("href")).toBe("/pricing");
   });
 });

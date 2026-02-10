@@ -1,0 +1,81 @@
+groups:
+  - name: clawsec-api
+    rules:
+      - alert: HighErrorRate
+        expr: >
+          sum(rate(http_requests_total{service="clawsec-api", status=~"5.."}[5m]))
+          /
+          sum(rate(http_requests_total{service="clawsec-api"}[5m]))
+          > 0.05
+        for: 5m
+        labels:
+          severity: critical
+          team: backend
+        annotations:
+          summary: "High 5xx error rate on ClawSecurity API"
+          description: >
+            The 5xx error rate is {{ $value | humanizePercentage }} over the last 5 minutes,
+            exceeding the 5% threshold.
+
+      - alert: SlowResponses
+        expr: >
+          histogram_quantile(0.95,
+            sum(rate(http_request_duration_seconds_bucket{service="clawsec-api"}[5m])) by (le)
+          ) > 2
+        for: 5m
+        labels:
+          severity: warning
+          team: backend
+        annotations:
+          summary: "API p95 latency is above 2 seconds"
+          description: >
+            The 95th percentile response time is {{ $value | humanizeDuration }},
+            exceeding the 2-second threshold.
+
+      - alert: WorkerPoolEmpty
+        expr: worker_pool_size{service="clawsec-api"} == 0
+        for: 2m
+        labels:
+          severity: critical
+          team: infra
+        annotations:
+          summary: "No workers available in the pool"
+          description: >
+            Worker pool has been at 0 for over 2 minutes. Scans and fixes cannot be processed.
+
+      - alert: QueueDepthHigh
+        expr: queue_depth{service="clawsec-api"} > 200
+        for: 10m
+        labels:
+          severity: warning
+          team: infra
+        annotations:
+          summary: "Queue depth exceeds 200 jobs"
+          description: >
+            The scan/fix queue has {{ $value }} pending jobs. Consider scaling up workers.
+
+      - alert: HighMemoryUsage
+        expr: >
+          process_resident_memory_bytes{service="clawsec-api"}
+          /
+          1024 / 1024
+          > 512
+        for: 5m
+        labels:
+          severity: warning
+          team: backend
+        annotations:
+          summary: "API process memory usage above 512 MB"
+          description: >
+            Resident memory is {{ $value | humanize1024 }}B. Investigate potential memory leaks.
+
+      - alert: ServiceDown
+        expr: up{service="clawsec-api"} == 0
+        for: 1m
+        labels:
+          severity: critical
+          team: infra
+        annotations:
+          summary: "ClawSecurity API is down"
+          description: >
+            The API service has been unreachable for over 1 minute.

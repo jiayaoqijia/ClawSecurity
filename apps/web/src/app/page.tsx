@@ -1,219 +1,238 @@
-"use client";
-
-import { useEffect, useState } from "react";
-import { ScanSearch, AlertTriangle, Wrench, Radar } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
-import { StatCard } from "@/components/stat-card";
-import { FindingCard } from "@/components/finding-card";
-import { ScanForm } from "@/components/scan-form";
-import { HealthScore } from "@/components/health-score";
-import { OWASPRadar } from "@/components/charts/owasp-radar";
+import Link from "next/link";
 import {
-  getDashboardStats,
-  getScans,
-  getScanFindings,
-  type DashboardStats,
-} from "@/lib/api";
-import type { Finding } from "@/lib/types";
+  Shield,
+  ScanSearch,
+  Wrench,
+  Zap,
+  Lock,
+  GitBranch,
+  BarChart3,
+  ArrowRight,
+  CheckCircle2,
+} from "lucide-react";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { DemoScanForm } from "@/components/demo-scan-form";
 
-function DashboardSkeleton() {
+const stats = [
+  { label: "Security Rules", value: "200+" },
+  { label: "Scan Engines", value: "3" },
+  { label: "OWASP Top 10", value: "100%" },
+  { label: "Avg Scan Time", value: "<5 min" },
+];
+
+const howItWorks = [
+  {
+    step: 1,
+    title: "Submit Your Repo",
+    description:
+      "Paste a GitHub repository URL to kick off a free security scan.",
+    icon: GitBranch,
+  },
+  {
+    step: 2,
+    title: "Automated Analysis",
+    description:
+      "Semgrep, Trivy, and osv-scanner run in parallel inside sandboxed environments.",
+    icon: ScanSearch,
+  },
+  {
+    step: 3,
+    title: "Review Findings",
+    description:
+      "Get a prioritized list of vulnerabilities with OWASP classification and severity.",
+    icon: BarChart3,
+  },
+  {
+    step: 4,
+    title: "Apply Fixes",
+    description:
+      "AI-generated patches fix vulnerabilities with verification built in.",
+    icon: Wrench,
+  },
+];
+
+const features = [
+  {
+    title: "Multi-Engine Scanning",
+    description:
+      "Combines Semgrep, Trivy, and osv-scanner for comprehensive coverage across code, containers, and dependencies.",
+    icon: ScanSearch,
+  },
+  {
+    title: "AI-Powered Remediation",
+    description:
+      "Automated patch generation with verification ensures fixes are correct before you apply them.",
+    icon: Wrench,
+  },
+  {
+    title: "OWASP Top 10 Coverage",
+    description:
+      "Full coverage of the OWASP Top 10 with 12 custom security rules targeting common vulnerability patterns.",
+    icon: Shield,
+  },
+  {
+    title: "Sandboxed Execution",
+    description:
+      "Every scan runs in an isolated microVM so your code never leaves a secure environment.",
+    icon: Lock,
+  },
+  {
+    title: "Fast Results",
+    description:
+      "Parallel engine execution and optimized workflows deliver results in under 5 minutes for most repositories.",
+    icon: Zap,
+  },
+  {
+    title: "Flexible Billing",
+    description:
+      "Free tier for scans. Pro and Enterprise plans for automated fixes, paid via Stripe or USDC on Base.",
+    icon: BarChart3,
+  },
+];
+
+export default function LandingPage() {
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-3xl font-bold tracking-tight">Dashboard</h1>
-        <p className="text-muted-foreground">
-          Security overview for your projects
+    <div className="space-y-16 pb-12">
+      {/* Hero Section */}
+      <section className="flex flex-col items-center gap-6 pt-8 text-center">
+        <Badge variant="secondary" className="px-4 py-1 text-sm">
+          Free security scans for every repository
+        </Badge>
+        <h1 className="max-w-3xl text-4xl font-bold tracking-tight sm:text-5xl lg:text-6xl">
+          Find and fix security vulnerabilities{" "}
+          <span className="text-primary">before they ship</span>
+        </h1>
+        <p className="max-w-2xl text-lg text-muted-foreground">
+          ClawSecurity scans your code with Semgrep, Trivy, and osv-scanner,
+          then generates verified AI patches to fix what it finds. Free scans,
+          subscription-based fixes.
         </p>
-      </div>
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {Array.from({ length: 4 }).map((_, i) => (
-          <Card key={i}>
-            <CardHeader className="pb-2">
-              <Skeleton className="h-4 w-24" />
-            </CardHeader>
-            <CardContent>
-              <Skeleton className="h-8 w-16" />
-              <Skeleton className="mt-1 h-3 w-32" />
+        <div className="flex flex-wrap items-center justify-center gap-4">
+          <Button asChild size="lg">
+            <Link href="/dashboard">
+              Go to Dashboard
+              <ArrowRight className="ml-2 h-4 w-4" />
+            </Link>
+          </Button>
+          <Button asChild variant="outline" size="lg">
+            <Link href="/pricing">View Pricing</Link>
+          </Button>
+        </div>
+      </section>
+
+      {/* Stats Section */}
+      <section className="grid grid-cols-2 gap-4 sm:grid-cols-4" data-testid="stats-section">
+        {stats.map((stat) => (
+          <Card key={stat.label} className="text-center">
+            <CardContent className="pt-6">
+              <div className="text-3xl font-bold text-primary">{stat.value}</div>
+              <p className="mt-1 text-sm text-muted-foreground">{stat.label}</p>
             </CardContent>
           </Card>
         ))}
-      </div>
-      <div className="grid gap-6 lg:grid-cols-3">
-        <Card className="lg:col-span-1">
-          <CardHeader>
-            <Skeleton className="h-5 w-40" />
-          </CardHeader>
-          <CardContent>
-            <Skeleton className="mx-auto h-[200px] w-[200px] rounded-full" />
+      </section>
+
+      {/* How It Works Section */}
+      <section className="space-y-8">
+        <div className="text-center">
+          <h2 className="text-3xl font-bold tracking-tight">How It Works</h2>
+          <p className="mt-2 text-muted-foreground">
+            Four steps from repository URL to secured code
+          </p>
+        </div>
+        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4" data-testid="how-it-works">
+          {howItWorks.map((item) => (
+            <Card key={item.step} className="relative">
+              <CardHeader>
+                <div className="flex items-center gap-3">
+                  <span className="flex h-8 w-8 items-center justify-center rounded-full bg-primary text-sm font-bold text-primary-foreground">
+                    {item.step}
+                  </span>
+                  <CardTitle className="text-base">{item.title}</CardTitle>
+                </div>
+              </CardHeader>
+              <CardContent>
+                <item.icon className="mb-3 h-8 w-8 text-muted-foreground" />
+                <p className="text-sm text-muted-foreground">
+                  {item.description}
+                </p>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      </section>
+
+      {/* Features Section */}
+      <section className="space-y-8">
+        <div className="text-center">
+          <h2 className="text-3xl font-bold tracking-tight">Features</h2>
+          <p className="mt-2 text-muted-foreground">
+            Everything you need to secure your codebase
+          </p>
+        </div>
+        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3" data-testid="features-section">
+          {features.map((feature) => (
+            <Card key={feature.title}>
+              <CardHeader>
+                <div className="flex items-center gap-3">
+                  <feature.icon className="h-5 w-5 text-primary" />
+                  <CardTitle className="text-base">{feature.title}</CardTitle>
+                </div>
+              </CardHeader>
+              <CardContent>
+                <p className="text-sm text-muted-foreground">
+                  {feature.description}
+                </p>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      </section>
+
+      {/* Try It Free Demo Section */}
+      <section className="space-y-6" data-testid="demo-section">
+        <div className="text-center">
+          <h2 className="text-3xl font-bold tracking-tight">Try It Free</h2>
+          <p className="mt-2 text-muted-foreground">
+            Paste a public GitHub repository URL to run a free security scan --
+            no account required.
+          </p>
+        </div>
+        <Card className="mx-auto max-w-2xl">
+          <CardContent className="pt-6">
+            <DemoScanForm />
+            <p className="mt-3 text-center text-xs text-muted-foreground">
+              Rate limited to 3 scans per hour. Results available in 2-5
+              minutes.
+            </p>
           </CardContent>
         </Card>
-        <Card className="lg:col-span-2">
-          <CardHeader>
-            <Skeleton className="h-5 w-24" />
-          </CardHeader>
-          <CardContent>
-            <Skeleton className="h-10 w-full" />
-          </CardContent>
-        </Card>
-      </div>
-    </div>
-  );
-}
+      </section>
 
-function EmptyState() {
-  return (
-    <div className="py-12 text-center">
-      <ScanSearch className="mx-auto h-12 w-12 text-muted-foreground" />
-      <h3 className="mt-4 text-lg font-semibold">No scans yet</h3>
-      <p className="mt-1 text-sm text-muted-foreground">
-        Submit a repository URL above to run your first security scan.
-      </p>
-    </div>
-  );
-}
-
-export default function DashboardPage() {
-  const [stats, setStats] = useState<DashboardStats | null>(null);
-  const [recentFindings, setRecentFindings] = useState<Finding[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-
-  useEffect(() => {
-    async function load() {
-      setIsLoading(true);
-      try {
-        const [dashStats, scans] = await Promise.all([
-          getDashboardStats(),
-          getScans(),
-        ]);
-        setStats(dashStats);
-
-        // Get findings from the most recent completed scan
-        const completed = scans
-          .filter((s) => s.status === "completed" && s.findingsCount > 0)
-          .sort(
-            (a, b) =>
-              new Date(b.createdAt).getTime() -
-              new Date(a.createdAt).getTime(),
-          );
-
-        if (completed.length > 0) {
-          const findings = await getScanFindings(completed[0].id, { limit: 5 });
-          setRecentFindings(
-            findings.map((f) => ({
-              id: f.id,
-              title: f.title,
-              severity: f.severity as Finding["severity"],
-              file: f.filePath,
-              line: f.lineNumber,
-              engine: f.engine,
-              owasp: f.owaspCategory ?? "",
-              description: f.description,
-            })),
-          );
-        }
-      } catch {
-        // On error, show empty state
-        setStats({ totalScans: 0, criticalFindings: 0, fixesApplied: 0, healthScore: 100 });
-      } finally {
-        setIsLoading(false);
-      }
-    }
-    load();
-  }, []);
-
-  if (isLoading || !stats) {
-    return <DashboardSkeleton />;
-  }
-
-  return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-3xl font-bold tracking-tight">Dashboard</h1>
-        <p className="text-muted-foreground">
-          Security overview for your projects
+      {/* CTA Section */}
+      <section className="rounded-lg border border-border bg-card p-8 text-center" data-testid="cta-section">
+        <CheckCircle2 className="mx-auto h-12 w-12 text-primary" />
+        <h2 className="mt-4 text-2xl font-bold tracking-tight">
+          Ready to secure your code?
+        </h2>
+        <p className="mx-auto mt-2 max-w-lg text-muted-foreground">
+          Start with a free scan -- no credit card required. Upgrade to Pro or
+          Enterprise when you need automated fixes.
         </p>
-      </div>
-
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard
-          title="Total Scans"
-          value={stats.totalScans}
-          icon={ScanSearch}
-        />
-        <StatCard
-          title="Total Findings"
-          value={stats.criticalFindings}
-          icon={AlertTriangle}
-          iconClassName="text-severity-critical"
-        />
-        <StatCard
-          title="Fixes Applied"
-          value={stats.fixesApplied}
-          icon={Wrench}
-        />
-        <StatCard
-          title="Health Score"
-          value={`${stats.healthScore}/100`}
-          icon={Radar}
-        />
-      </div>
-
-      <div className="grid gap-6 lg:grid-cols-3">
-        <Card className="lg:col-span-1">
-          <CardHeader>
-            <CardTitle>Security Health Score</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <HealthScore score={stats.healthScore} />
-            <p className="mt-2 text-center text-sm text-muted-foreground">
-              {stats.healthScore >= 80
-                ? "Good standing"
-                : stats.healthScore >= 60
-                  ? "Needs attention"
-                  : "Critical issues detected"}
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card className="lg:col-span-2">
-          <CardHeader>
-            <CardTitle>Quick Scan</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <ScanForm />
-            <p className="mt-3 text-xs text-muted-foreground">
-              Enter a repository URL to start a free security scan. Results
-              typically available within 2-5 minutes.
-            </p>
-          </CardContent>
-        </Card>
-      </div>
-
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Radar className="h-5 w-5" />
-            OWASP Top 10 Coverage
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <OWASPRadar />
-        </CardContent>
-      </Card>
-
-      <div>
-        <h2 className="mb-4 text-xl font-semibold">Recent Findings</h2>
-        {recentFindings.length > 0 ? (
-          <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
-            {recentFindings.map((finding) => (
-              <FindingCard key={finding.id} finding={finding} />
-            ))}
-          </div>
-        ) : (
-          <EmptyState />
-        )}
-      </div>
+        <div className="mt-6 flex flex-wrap items-center justify-center gap-4">
+          <Button asChild size="lg">
+            <Link href="/dashboard">
+              Start Free Scan
+              <ArrowRight className="ml-2 h-4 w-4" />
+            </Link>
+          </Button>
+          <Button asChild variant="outline" size="lg">
+            <Link href="/pricing">Compare Plans</Link>
+          </Button>
+        </div>
+      </section>
     </div>
   );
 }

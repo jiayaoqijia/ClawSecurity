@@ -39,7 +39,7 @@ const navLabels = [
 ];
 
 const navHrefs = [
-  "/",
+  "/dashboard",
   "/scans",
   "/fixes",
   "/monitor",

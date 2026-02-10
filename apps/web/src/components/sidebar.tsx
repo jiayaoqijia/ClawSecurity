@@ -17,7 +17,7 @@ import {
 import { cn } from "@/lib/utils";
 
 const navItems = [
-  { href: "/", label: "Dashboard", icon: LayoutDashboard },
+  { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/scans", label: "Scans", icon: ScanSearch },
   { href: "/fixes", label: "Fixes", icon: Wrench },
   { href: "/monitor", label: "Monitor", icon: Activity },

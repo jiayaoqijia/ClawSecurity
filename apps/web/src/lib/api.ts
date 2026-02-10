@@ -404,4 +404,13 @@ export function changeSubscription(
   });
 }
 
+// --- Demo scan endpoint (no auth required) ---
+
+export async function submitDemoScan(repoUrl: string): Promise<{ scanId: string; status: string; message: string }> {
+  return apiFetch("/api/v1/demo/scan", {
+    method: "POST",
+    body: JSON.stringify({ repoUrl }),
+  });
+}
+
 export { API_BASE };

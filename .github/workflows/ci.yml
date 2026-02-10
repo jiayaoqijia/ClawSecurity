@@ -39,3 +39,28 @@ jobs:
 
       - name: Build Web Docker image
         run: docker build -f infra/docker/Dockerfile.web -t clawsec-web:ci .
+
+  deploy:
+    runs-on: ubuntu-latest
+    needs: check
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: false
+
+      - name: Install Railway CLI
+        run: |
+          curl -fsSL https://railway.com/install.sh | sh
+          echo "$HOME/.railway/bin" >> "$GITHUB_PATH"
+
+      - name: Deploy API service
+        env:
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+        run: railway up --detach --service api -m "Deploy from CI (${{ github.sha }})"
+
+      - name: Deploy Web service
+        env:
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+        run: railway up --detach --service web -m "Deploy from CI (${{ github.sha }})"
