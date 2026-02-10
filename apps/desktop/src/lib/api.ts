@@ -125,6 +125,33 @@ export async function getStats(): Promise<FindingStats> {
   return invoke<FindingStats>("get_stats");
 }
 
+/** Alert from the API. */
+export interface AlertEntry {
+  id: string;
+  type: string;
+  severity: string;
+  title: string;
+  status: string;
+  createdAt: string;
+}
+
+/** Alert statistics. */
+export interface AlertStats {
+  total: number;
+  open: number;
+  critical: number;
+}
+
+/** Get alerts from the cloud API. */
+export async function getAlerts(): Promise<AlertEntry[]> {
+  return invoke<AlertEntry[]>("get_alerts");
+}
+
+/** Get alert statistics from the cloud API. */
+export async function getAlertStats(): Promise<AlertStats> {
+  return invoke<AlertStats>("get_alert_stats");
+}
+
 /** Get the current user's subscription summary. */
 export async function getSubscription(): Promise<{
   subscription: SubscriptionSummary;

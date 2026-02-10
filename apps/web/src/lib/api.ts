@@ -404,6 +404,106 @@ export function changeSubscription(
   });
 }
 
+// --- Alert endpoints ---
+
+export interface AlertResponse {
+  id: string;
+  type: string;
+  severity: string;
+  title: string;
+  description: string;
+  source: string;
+  status: string;
+  metadata: Record<string, unknown> | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AlertStatsResponse {
+  total: number;
+  open: number;
+  acknowledged: number;
+  resolved: number;
+  dismissed: number;
+  critical: number;
+  high: number;
+  medium: number;
+  low: number;
+}
+
+export function getAlerts(params?: {
+  severity?: string;
+  status?: string;
+  type?: string;
+  limit?: number;
+  offset?: number;
+}): Promise<AlertResponse[]> {
+  const qs = new URLSearchParams();
+  if (params?.severity) qs.set("severity", params.severity);
+  if (params?.status) qs.set("status", params.status);
+  if (params?.type) qs.set("type", params.type);
+  if (params?.limit != null) qs.set("limit", String(params.limit));
+  if (params?.offset != null) qs.set("offset", String(params.offset));
+  const q = qs.toString();
+  return apiFetch<AlertResponse[]>(`/api/v1/alerts${q ? `?${q}` : ""}`);
+}
+
+export function getAlertStats(): Promise<AlertStatsResponse> {
+  return apiFetch<AlertStatsResponse>("/api/v1/alerts/stats");
+}
+
+export function updateAlert(
+  id: string,
+  status: string,
+): Promise<AlertResponse> {
+  return apiFetch<AlertResponse>(
+    `/api/v1/alerts/${encodeURIComponent(id)}`,
+    { method: "PATCH", body: JSON.stringify({ status }) },
+  );
+}
+
+export function deleteAlert(id: string): Promise<void> {
+  return apiFetch<void>(
+    `/api/v1/alerts/${encodeURIComponent(id)}`,
+    { method: "DELETE" },
+  );
+}
+
+// --- Dynamic analysis / I/O event endpoints ---
+
+export interface IoEventResponse {
+  id: string;
+  sessionId: string;
+  agentName: string;
+  eventType: string;
+  content: string;
+  detections: Array<{ rule: string; severity: string; description: string }>;
+  createdAt: string;
+}
+
+export interface DynamicStatsResponse {
+  totalEvents: number;
+  eventsWithDetections: number;
+  eventsByType: Record<string, number>;
+}
+
+export function getDynamicEvents(params?: {
+  eventType?: string;
+  limit?: number;
+  offset?: number;
+}): Promise<IoEventResponse[]> {
+  const qs = new URLSearchParams();
+  if (params?.eventType) qs.set("eventType", params.eventType);
+  if (params?.limit != null) qs.set("limit", String(params.limit));
+  if (params?.offset != null) qs.set("offset", String(params.offset));
+  const q = qs.toString();
+  return apiFetch<IoEventResponse[]>(`/api/v1/dynamic/events${q ? `?${q}` : ""}`);
+}
+
+export function getDynamicStats(): Promise<DynamicStatsResponse> {
+  return apiFetch<DynamicStatsResponse>("/api/v1/dynamic/stats");
+}
+
 // --- Demo scan endpoint (no auth required) ---
 
 export async function submitDemoScan(repoUrl: string): Promise<{ scanId: string; status: string; message: string }> {

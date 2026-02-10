@@ -16,6 +16,7 @@ export function Dashboard() {
   const activity = useAppStore((s) => s.activity);
   const subscription = useAppStore((s) => s.subscription);
   const usage = useAppStore((s) => s.usage);
+  const alertStats = useAppStore((s) => s.alertStats);
   const score = computeScore(stats);
 
   const recentFindings = findings.filter((f) => !f.dismissed).slice(0, 5);
@@ -73,6 +74,23 @@ export function Dashboard() {
           color="text-yellow-400"
           bg="bg-yellow-950/50"
         />
+      </div>
+
+      {/* Active Alerts */}
+      <div className="rounded-lg border border-zinc-800 bg-zinc-900 p-4">
+        <div className="flex items-center justify-between">
+          <div>
+            <p className="text-xs text-zinc-400">Active Alerts</p>
+            <p className="mt-1 text-2xl font-bold text-zinc-100">
+              {alertStats ? alertStats.open : 0}
+            </p>
+          </div>
+          {alertStats && alertStats.critical > 0 && (
+            <span className="rounded-full bg-red-600 px-2 py-0.5 text-xs font-semibold text-white">
+              {alertStats.critical} critical
+            </span>
+          )}
+        </div>
       </div>
 
       {/* Sync status */}

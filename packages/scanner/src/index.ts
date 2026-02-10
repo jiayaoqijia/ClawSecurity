@@ -16,6 +16,9 @@ export type { OrchestratorOptions } from "./orchestrator.js";
 export { RuleRegistry } from "./rules/registry.js";
 export type { RuleDefinition, RuleSeverity } from "./rules/registry.js";
 
+// Sensitive data detection
+export * from "./sensitive/index.js";
+
 // Worker
 export { startScanWorker } from "./worker.js";
 

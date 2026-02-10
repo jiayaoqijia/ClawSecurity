@@ -21,6 +21,9 @@ export * from "./types/desktop.js";
 // Subscription types
 export * from "./types/subscription.js";
 
+// Alert types
+export * from "./types/alert.js";
+
 // Plan constants
 export { PLANS, getPlanByStripePriceId, getPlanLimits } from "./constants/plans.js";
 

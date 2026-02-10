@@ -7,6 +7,16 @@ import type {
 } from "./api";
 import type { SubscriptionSummary, UsageSummary } from "@clawsec/shared";
 
+/** Alert data from the API. */
+export interface AlertData {
+  id: string;
+  type: string;
+  severity: string;
+  title: string;
+  status: string;
+  createdAt: string;
+}
+
 /** Available pages in the desktop app. */
 export type Page = "dashboard" | "findings" | "activity" | "settings" | "rules";
 
@@ -76,6 +86,12 @@ export interface AppState {
   setSubscription: (sub: SubscriptionSummary | null) => void;
   usage: UsageSummary | null;
   setUsage: (usage: UsageSummary | null) => void;
+
+  // Alerts
+  alerts: AlertData[];
+  setAlerts: (alerts: AlertData[]) => void;
+  alertStats: { total: number; open: number; critical: number } | null;
+  setAlertStats: (stats: { total: number; open: number; critical: number } | null) => void;
 
   // Scanning
   isScanning: boolean;
@@ -154,6 +170,12 @@ export const useAppStore = create<AppState>((set) => ({
   setSubscription: (subscription) => set({ subscription }),
   usage: null,
   setUsage: (usage) => set({ usage }),
+
+  // Alerts
+  alerts: [],
+  setAlerts: (alerts) => set({ alerts }),
+  alertStats: null,
+  setAlertStats: (alertStats) => set({ alertStats }),
 
   // Scanning
   isScanning: false,

@@ -192,3 +192,38 @@ export const ruleVersions = pgTable("rule_versions", {
   content: text("content").notNull(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
+
+export const alerts = pgTable("alerts", {
+  id: text("id").primaryKey(),
+  userId: text("user_id")
+    .notNull()
+    .references(() => users.id),
+  type: text("type").notNull(),
+  severity: text("severity").notNull(),
+  status: text("status").notNull().default("open"),
+  title: text("title").notNull(),
+  description: text("description").notNull(),
+  source: text("source").notNull(),
+  metadata: jsonb("metadata").default({}),
+  findingId: text("finding_id"),
+  acknowledgedAt: timestamp("acknowledged_at"),
+  resolvedAt: timestamp("resolved_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const ioEvents = pgTable("io_events", {
+  id: text("id").primaryKey(),
+  userId: text("user_id")
+    .notNull()
+    .references(() => users.id),
+  agentName: text("agent_name").notNull(),
+  pid: integer("pid"),
+  eventType: text("event_type").notNull(),
+  content: text("content").notNull(),
+  contentHash: text("content_hash").notNull(),
+  detections: jsonb("detections").default([]),
+  alertId: text("alert_id"),
+  source: text("source").default("desktop-agent"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
