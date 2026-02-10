@@ -83,7 +83,9 @@ Desktop Agent (Tauri)  ──sync──>  Queen API (same)
 
 **Database Migrations** (`packages/shared`): Drizzle ORM migration infrastructure with config and CLI runner.
 
-**OpenClaw Plugin** (`openclaw.plugin.json` + `packages/api/src/plugin.ts`): Plugin manifest with `register(api)` integration exposing scan, fix, and report capabilities to the OpenClaw agent platform.
+**OpenClaw Plugin** (`openclaw.plugin.json` + `packages/api/src/plugin.ts`): Plugin manifest with `register(api)` integration exposing scan, fix, report, sensitive-data-detection, and agent-monitoring capabilities to the OpenClaw agent platform.
+
+**OpenClaw Skill** (`skills/clawsecurity/SKILL.md`): Installable skill for OpenClaw agents with `/clawsec-scan`, `/clawsec-fix`, `/clawsec-report`, and `/clawsec-monitor` commands. API-key gated, cross-platform, installable via ClawHub or manual copy.
 
 **Database Seeding** (`packages/shared/src/db/seed.ts`): Idempotent seed script with 2 users, 3 scans, 8 findings (all OWASP categories), 2 fixes, 2 GitHub integrations, 2 schedules, 2 notification preferences.
 
@@ -137,10 +139,12 @@ clawsecurity/
 │   ├── worker/            # Temporal workflows + E2B sandbox + log streaming
 │   ├── cli/               # clawsec CLI (scan, fix, report)
 │   └── shared/            # DB schema, types, utilities, desktop types
+├── skills/
+│   └── clawsecurity/      # OpenClaw skill (SKILL.md with frontmatter)
 ├── contracts/             # ClawEscrow.sol + ClawSubscription.sol (Foundry + tests)
 ├── docs/                  # OpenAPI spec, architecture docs
 ├── infra/                 # Dockerfiles, deployment configs
-├── .github/workflows/     # CI pipeline
+├── .github/workflows/     # CI + unified release pipeline
 └── DESIGN.md              # Full architecture document
 ```
 
