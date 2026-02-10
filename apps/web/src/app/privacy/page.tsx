@@ -72,7 +72,7 @@ export default function PrivacyPage() {
           Depending on your jurisdiction, you may have the right to: (a) access the personal
           data we hold about you; (b) request correction or deletion of your data;
           (c) object to or restrict processing; (d) data portability. To exercise these
-          rights, contact us at privacy@clawsecurity.io.
+          rights, contact us at maintainers@altresear.ch.
         </p>
       </section>
 
