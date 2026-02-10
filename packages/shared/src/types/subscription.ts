@@ -32,6 +32,7 @@ export interface PlanDefinition {
   stripePriceId: string | null;
   features: string[];
   limits: PlanLimits;
+  comingSoon?: boolean;
 }
 
 /** A subscription record as stored/returned by the API. */

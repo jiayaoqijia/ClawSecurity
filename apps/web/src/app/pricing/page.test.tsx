@@ -125,7 +125,17 @@ describe("PricingPage", () => {
     expect(
       screen.getAllByText("Get Started").length,
     ).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText("Subscribe").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText("Coming Soon").length).toBeGreaterThanOrEqual(1);
+  });
+
+  it("disables coming-soon plan buttons", () => {
+    render(<PricingPage />);
+    const comingSoonBtns = screen.getAllByText("Coming Soon");
+    for (const btn of comingSoonBtns) {
+      const button = btn.closest("button");
+      expect(button).toBeDefined();
+      expect(button!.disabled).toBe(true);
+    }
   });
 
   it("renders fix limits", () => {
@@ -148,27 +158,13 @@ describe("PricingPage", () => {
     ).toBeGreaterThanOrEqual(1);
   });
 
-  it("calls createSubscriptionCheckout on Pro subscribe click", async () => {
-    mockCreateSubscriptionCheckout.mockResolvedValue({
-      url: "https://checkout.stripe.com/test",
-    });
-    const originalLocation = window.location;
-    Object.defineProperty(window, "location", {
-      writable: true,
-      value: { ...originalLocation, href: "" },
-    });
-
+  it("does not call createSubscriptionCheckout for coming-soon plans", () => {
     render(<PricingPage />);
-    const subscribeBtns = screen.getAllByText("Subscribe");
-    fireEvent.click(subscribeBtns[0]!.closest("button")!);
-
-    await waitFor(() => {
-      expect(mockCreateSubscriptionCheckout).toHaveBeenCalledWith("pro");
-    });
-
-    Object.defineProperty(window, "location", {
-      writable: true,
-      value: originalLocation,
-    });
+    const comingSoonBtns = screen.getAllByText("Coming Soon");
+    for (const btn of comingSoonBtns) {
+      const button = btn.closest("button")!;
+      fireEvent.click(button);
+    }
+    expect(mockCreateSubscriptionCheckout).not.toHaveBeenCalled();
   });
 });

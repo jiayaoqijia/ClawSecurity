@@ -24,6 +24,7 @@ const plans = [
     ],
     cta: "Get Started",
     popular: false,
+    comingSoon: false,
   },
   {
     tier: "pro" as const,
@@ -38,8 +39,9 @@ const plans = [
       "Priority scan queue",
       "Email support",
     ],
-    cta: "Subscribe",
+    cta: "Coming Soon",
     popular: true,
+    comingSoon: true,
   },
   {
     tier: "enterprise" as const,
@@ -56,8 +58,9 @@ const plans = [
       "Full API access",
       "Custom Semgrep rules",
     ],
-    cta: "Subscribe",
+    cta: "Coming Soon",
     popular: false,
+    comingSoon: true,
   },
 ];
 
@@ -140,7 +143,7 @@ export default function PricingPage() {
               <Button
                 className="w-full"
                 variant={plan.popular ? "default" : "outline"}
-                disabled={loading !== null}
+                disabled={plan.comingSoon || loading !== null}
                 onClick={() => handleSubscribe(plan.tier)}
               >
                 {loading === plan.tier && (

@@ -17,11 +17,11 @@ vi.mock("@clawsec/shared", () => ({
       features: ["Unlimited scans"], limits: { scansPerMonth: -1, fixesPerMonth: 0, priorityQueue: false, teamMembers: 0, apiAccess: false, dedicatedSupport: false },
     },
     pro: {
-      tier: "pro", name: "Pro", priceMonthlyUsd: 1900,
+      tier: "pro", name: "Pro", priceMonthlyUsd: 1900, comingSoon: true,
       features: ["5 fixes/month"], limits: { scansPerMonth: -1, fixesPerMonth: 5, priorityQueue: true, teamMembers: 0, apiAccess: false, dedicatedSupport: false },
     },
     enterprise: {
-      tier: "enterprise", name: "Enterprise", priceMonthlyUsd: 9900,
+      tier: "enterprise", name: "Enterprise", priceMonthlyUsd: 9900, comingSoon: true,
       features: ["Unlimited fixes"], limits: { scansPerMonth: -1, fixesPerMonth: -1, priorityQueue: true, teamMembers: -1, apiAccess: true, dedicatedSupport: true },
     },
   },
@@ -39,7 +39,6 @@ vi.mock("@clawsec/payment", () => ({
 const {
   getSubscription,
   getUsageSummary,
-  startSubscription,
   cancelSubscription,
   reactivateSubscription,
   changeSubscriptionTier,
@@ -126,34 +125,28 @@ describe("subscription routes", () => {
       expect(res.status).toBe(400);
     });
 
-    it("returns checkout URL for valid tier", async () => {
-      vi.mocked(startSubscription).mockResolvedValue({
-        method: "stripe",
-        redirectUrl: "https://checkout.stripe.com/session_123",
-      });
-
+    it("returns 400 for coming-soon tier", async () => {
       const res = await app.request("/api/v1/subscription/checkout", {
         method: "POST",
         headers: { "x-user-id": "user-001", "Content-Type": "application/json" },
         body: JSON.stringify({ tier: "pro" }),
       });
-      expect(res.status).toBe(200);
+      expect(res.status).toBe(400);
       const body = await res.json();
-      expect(body.url).toBe("https://checkout.stripe.com/session_123");
+      expect(body.error).toContain("coming soon");
     });
   });
 
   describe("POST /api/v1/subscription/crypto", () => {
-    it("returns contract info for valid tier", async () => {
+    it("returns 400 for coming-soon tier", async () => {
       const res = await app.request("/api/v1/subscription/crypto", {
         method: "POST",
         headers: { "x-user-id": "user-001", "Content-Type": "application/json" },
         body: JSON.stringify({ tier: "pro" }),
       });
-      expect(res.status).toBe(200);
+      expect(res.status).toBe(400);
       const body = await res.json();
-      expect(body.contractAddress).toBeDefined();
-      expect(body.tier).toBe("pro");
+      expect(body.error).toContain("coming soon");
     });
 
     it("returns 400 for invalid tier", async () => {
@@ -221,13 +214,24 @@ describe("subscription routes", () => {
   });
 
   describe("POST /api/v1/subscription/change", () => {
-    it("changes subscription tier", async () => {
+    it("returns 400 for coming-soon tier", async () => {
+      const res = await app.request("/api/v1/subscription/change", {
+        method: "POST",
+        headers: { "x-user-id": "user-001", "Content-Type": "application/json" },
+        body: JSON.stringify({ tier: "enterprise" }),
+      });
+      expect(res.status).toBe(400);
+      const body = await res.json();
+      expect(body.error).toContain("coming soon");
+    });
+
+    it("changes subscription to free tier", async () => {
       vi.mocked(changeSubscriptionTier).mockResolvedValue(undefined);
 
       const res = await app.request("/api/v1/subscription/change", {
         method: "POST",
         headers: { "x-user-id": "user-001", "Content-Type": "application/json" },
-        body: JSON.stringify({ tier: "enterprise" }),
+        body: JSON.stringify({ tier: "free" }),
       });
       expect(res.status).toBe(200);
       const body = await res.json();
@@ -254,6 +258,9 @@ describe("subscription routes", () => {
       expect(body[1].tier).toBe("pro");
       expect(body[2].tier).toBe("enterprise");
       expect(body[1].priceMonthlyUsd).toBe(19);
+      expect(body[0].comingSoon).toBe(false);
+      expect(body[1].comingSoon).toBe(true);
+      expect(body[2].comingSoon).toBe(true);
     });
   });
 });

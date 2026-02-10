@@ -43,6 +43,7 @@ export const PLANS: Record<SubscriptionTier, PlanDefinition> = {
       apiAccess: false,
       dedicatedSupport: false,
     },
+    comingSoon: true,
   },
   enterprise: {
     tier: "enterprise",
@@ -67,6 +68,7 @@ export const PLANS: Record<SubscriptionTier, PlanDefinition> = {
       apiAccess: true,
       dedicatedSupport: true,
     },
+    comingSoon: true,
   },
 };
 

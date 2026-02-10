@@ -43,6 +43,11 @@ subscription.post("/checkout", async (c) => {
     return c.json({ error: "tier must be 'pro' or 'enterprise'", status: 400 }, 400);
   }
 
+  const plan = PLANS[body.tier as SubscriptionTier];
+  if (plan.comingSoon) {
+    return c.json({ error: `${plan.name} plan is coming soon`, status: 400 }, 400);
+  }
+
   const result = await startSubscription(
     user.id,
     body.tier as SubscriptionTier,
@@ -63,6 +68,11 @@ subscription.post("/crypto", async (c) => {
   const body = await c.req.json<{ tier?: string }>();
   if (!body.tier || !["pro", "enterprise"].includes(body.tier)) {
     return c.json({ error: "tier must be 'pro' or 'enterprise'", status: 400 }, 400);
+  }
+
+  const cryptoPlan = PLANS[body.tier as SubscriptionTier];
+  if (cryptoPlan.comingSoon) {
+    return c.json({ error: `${cryptoPlan.name} plan is coming soon`, status: 400 }, 400);
   }
 
   const tier = body.tier as SubscriptionTier;
@@ -117,6 +127,11 @@ subscription.post("/change", async (c) => {
     return c.json({ error: "tier must be 'free', 'pro', or 'enterprise'", status: 400 }, 400);
   }
 
+  const changePlan = PLANS[body.tier as SubscriptionTier];
+  if (changePlan.comingSoon) {
+    return c.json({ error: `${changePlan.name} plan is coming soon`, status: 400 }, 400);
+  }
+
   try {
     await changeSubscriptionTier(user.id, body.tier as SubscriptionTier);
     return c.json({ success: true });
@@ -135,6 +150,7 @@ plans.get("/", (c) => {
     priceMonthlyUsd: p.priceMonthlyUsd / 100,
     features: p.features,
     limits: p.limits,
+    comingSoon: p.comingSoon ?? false,
   }));
   return c.json(allPlans);
 });
