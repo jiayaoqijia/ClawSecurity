@@ -14,12 +14,16 @@ jobs:
         include:
           - platform: ubuntu-22.04
             target: linux
+            label: Linux
           - platform: macos-latest
             target: macos-aarch64
+            label: macOS (Apple Silicon)
           - platform: macos-13
             target: macos-x86_64
+            label: macOS (Intel)
           - platform: windows-latest
             target: windows
+            label: Windows
 
     runs-on: ${{ matrix.platform }}
     steps:
@@ -69,6 +73,38 @@ jobs:
           projectPath: apps/desktop
           tagName: ${{ github.ref_name }}
           releaseName: "ClawSec Guard ${{ github.ref_name }}"
-          releaseBody: "Desktop agent release. See the [changelog](https://github.com/alt-research/clawsecurity/blob/main/CHANGELOG.md) for details."
+          releaseBody: |
+            ## ClawSec Guard Desktop App
+
+            Real-time security monitoring agent for AI coding assistants.
+
+            ### Features
+            - **Live I/O Monitoring** — Captures stdin/stdout/stderr from AI agents
+            - **Sensitive Data Detection** — 26 patterns across 6 categories (API keys, secrets, PII)
+            - **Real-time Alerts** — Instant notifications when sensitive data is detected
+            - **Process Monitoring** — Track agent processes and resource usage
+            - **System Tray** — Runs quietly in background with tray icon
+
+            ### Download
+
+            | Platform | File |
+            |----------|------|
+            | **Windows** | `.msi` installer or `.exe` setup |
+            | **macOS (Apple Silicon)** | `.dmg` disk image (M1/M2/M3) |
+            | **macOS (Intel)** | `.dmg` disk image (x86_64) |
+            | **Linux** | `.deb` package or `.AppImage` |
+
+            ### Requirements
+            - Windows 10+ / macOS 12+ / Ubuntu 22.04+
+            - Internet connection for API sync (`api.clawsecurity.io`)
+
+            ### Getting Started
+            1. Download the installer for your platform
+            2. Install and launch ClawSec Guard
+            3. Sign in with Google or GitHub at [clawsecurity.io](https://clawsecurity.io)
+            4. The agent starts monitoring automatically
+
+            ---
+            Full changelog: https://github.com/alt-research/clawsecurity/compare/main...desktop-v0.1.0
           releaseDraft: true
           prerelease: false

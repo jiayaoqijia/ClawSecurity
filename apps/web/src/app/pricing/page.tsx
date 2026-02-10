@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useCallback } from "react";
+import { useRouter } from "next/navigation";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -65,26 +66,27 @@ const plans = [
 ];
 
 export default function PricingPage() {
+  const router = useRouter();
   const [loading, setLoading] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  async function handleSubscribe(tier: string) {
+  const handleSubscribe = useCallback(async (tier: string) => {
     if (tier === "free") {
-      window.location.href = "/";
+      router.push("/");
       return;
     }
     setError(null);
     setLoading(tier);
     try {
       const { url } = await createSubscriptionCheckout(tier);
-      window.location.href = url;
+      router.push(url);
     } catch (err) {
       const message =
         err instanceof ApiError ? err.message : "Failed to start checkout";
       setError(message);
       setLoading(null);
     }
-  }
+  }, [router]);
 
   return (
     <div className="space-y-8">
