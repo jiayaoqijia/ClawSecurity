@@ -66,7 +66,7 @@ const PLUGIN_METADATA: PluginMetadata = {
   name: "clawsecurity",
   version: "0.1.0",
   description: "Security scanning and remediation for OpenClaw agents",
-  capabilities: ["security-scan", "security-fix", "security-report"],
+  capabilities: ["security-scan", "security-fix", "security-report", "sensitive-data-detection", "agent-monitoring"],
 };
 
 /**

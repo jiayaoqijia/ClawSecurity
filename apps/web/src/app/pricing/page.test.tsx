@@ -91,6 +91,11 @@ vi.mock("lucide-react", () => ({
   Loader2: () => <span data-testid="icon-loader" />,
 }));
 
+const mockPush = vi.fn();
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: mockPush }),
+}));
+
 describe("PricingPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();

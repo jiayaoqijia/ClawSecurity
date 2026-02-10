@@ -66,7 +66,7 @@ describe("plugin", () => {
       name: "clawsecurity",
       version: "0.1.0",
       description: "Security scanning and remediation for OpenClaw agents",
-      capabilities: ["security-scan", "security-fix", "security-report"],
+      capabilities: ["security-scan", "security-fix", "security-report", "sensitive-data-detection", "agent-monitoring"],
     });
   });
 
@@ -444,7 +444,7 @@ describe("plugin", () => {
       const metadata = register(api);
 
       expect(metadata.name).toBe("clawsecurity");
-      expect(metadata.capabilities).toHaveLength(3);
+      expect(metadata.capabilities).toHaveLength(5);
     });
 
     it("register works with undefined registerCommand", () => {
