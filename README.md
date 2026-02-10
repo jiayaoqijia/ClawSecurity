@@ -137,7 +137,7 @@ clawsecurity/
 │   ├── worker/            # Temporal workflows + E2B sandbox + log streaming
 │   ├── cli/               # clawsec CLI (scan, fix, report)
 │   └── shared/            # DB schema, types, utilities, desktop types
-├── contracts/             # ClawEscrow.sol (Foundry + tests)
+├── contracts/             # ClawEscrow.sol + ClawSubscription.sol (Foundry + tests)
 ├── docs/                  # OpenAPI spec, architecture docs
 ├── infra/                 # Dockerfiles, deployment configs
 ├── .github/workflows/     # CI pipeline

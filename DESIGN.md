@@ -1,6 +1,6 @@
 # ClawSecurity: The "Ant Colony" Architecture
 
-> Free security scanning for OpenClaw agents/users. Paid remediation at $0.01/LOC via Stripe and crypto (ETH/Base).
+> Free security scanning for OpenClaw agents/users. Subscription-based remediation: Free / Pro ($19/mo) / Enterprise ($99/mo) via Stripe and USDC on Base L2.
 
 ## 1. Security Arsenal (Tools, Repos & Databases)
 
@@ -101,10 +101,11 @@ Anthropic's red team disclosed 500+ high-severity zero-day vulnerabilities disco
 
 1. **Dashboard** - Security health score, active scans, recent findings, cost savings
 2. **Scan Results** - Findings list with severity badges, file locations, OWASP mapping
-3. **Diff Preview** - Split view: vulnerable (red) vs fixed (green). Blurred until paid
+3. **Diff Preview** - Split view: vulnerable (red) vs fixed (green). Redacted for free tier
 4. **Agent Monitor** - Live xterm.js terminals showing Claude Code workers in action
-5. **Billing** - Usage history, LOC charges, Stripe + crypto payment options
-6. **Reports** - Exportable PDF/HTML security reports with executive summary
+5. **Billing** - Subscription management, usage tracking (X/5 fixes used), Stripe + USDC options
+6. **Pricing** - Three-tier plan comparison (Free/Pro/Enterprise) with checkout CTAs
+7. **Reports** - Exportable PDF/HTML security reports with executive summary
 
 ---
 
@@ -139,8 +140,8 @@ Anthropic's red team disclosed 500+ high-severity zero-day vulnerabilities disco
      ┌────────▼──────────────▼──────────────▼─────┐
      │              Payment Layer                   │
      │  ┌──────────┐          ┌──────────────────┐ │
-     │  │  Stripe   │          │ USDC Escrow      │ │
-     │  │  Meters   │          │ (Base L2)        │ │
+     │  │  Stripe   │          │ USDC Subscription│ │
+     │  │  Subs     │          │ (Base L2)        │ │
      │  └──────────┘          └──────────────────┘ │
      └──────────────────────────────────────────────┘
 ```
@@ -152,16 +153,20 @@ Anthropic's red team disclosed 500+ high-severity zero-day vulnerabilities disco
 **Endpoints:**
 - `POST /api/v1/scan` - Submit repo for free security scan
 - `GET /api/v1/scan/:id` - Get scan results
-- `POST /api/v1/fix/preview` - Get redacted diff preview + price quote
-- `POST /api/v1/fix/purchase` - Pay and unlock full patch
-- `GET /api/v1/fix/:id/patch` - Download patch file (post-payment)
+- `POST /api/v1/fix/preview` - Get redacted diff preview
+- `GET /api/v1/fix/:id/patch` - Download patch file (requires active subscription)
+- `GET /api/v1/subscription` - Get current subscription status + usage
+- `POST /api/v1/subscription/checkout` - Start Stripe subscription checkout
+- `POST /api/v1/subscription/cancel` - Cancel subscription at period end
+- `GET /api/v1/plans` - List available subscription plans
 - `WS /api/v1/stream/:scanId` - Live scan progress via WebSocket
 
 **Database Schema:**
 - `scans` - Scan requests, status, repo URL, findings count
 - `findings` - Individual vulnerabilities with severity, file, line, description
-- `fixes` - Generated patches, LOC count, price, payment status
-- `payments` - Stripe/crypto payment records
+- `fixes` - Generated patches, LOC count, status
+- `subscriptions` - User subscription tier, status, Stripe IDs, usage tracking, period dates
+- `payments` - Stripe/crypto payment records (legacy per-fix + subscription)
 - `workers` - Remote CC worker registry, heartbeat, capacity
 
 ### 3.2 Agent Team (The Colony)
@@ -180,17 +185,17 @@ Anthropic's red team disclosed 500+ high-severity zero-day vulnerabilities disco
 - **Output:** `.patch` file per fix
 - **Model:** claude-opus-4-6 (highest quality for code generation)
 
-#### Agent 3: Actuary (QA & Pricing)
-- **Role:** Verifies fix works, calculates LOC-based price
-- **Process:** Apply patch in sandbox, re-run scanner, confirm fix, count LOC
-- **Anti-fraud:** Reject patches that add useless comments/whitespace to inflate price
-- **Output:** JSON "Quote" object with price breakdown
+#### Agent 3: Actuary (QA & Verification)
+- **Role:** Verifies fix works, counts LOC for analytics
+- **Process:** Apply patch in sandbox, re-run scanner, confirm fix, count meaningful LOC
+- **Anti-fraud:** Reject patches that add useless comments/whitespace
+- **Output:** JSON verification result with LOC count
 - **Model:** claude-haiku-4-5 (fast verification)
 
-#### Agent 4: Treasurer (Payment & Release)
-- **Role:** Payment processing, patch delivery
-- **Tools:** Stripe API, Viem (Base/ETH)
-- **Process:** Present redacted preview, process payment, release full patch
+#### Agent 4: Treasurer (Subscription & Release)
+- **Role:** Subscription management, patch access gating
+- **Tools:** Stripe Subscriptions API, Viem (USDC on Base L2)
+- **Process:** Verify active subscription + usage limits, release full patch, increment fix usage
 - **Model:** claude-haiku-4-5 (simple transactional logic)
 
 ### 3.3 Remote Claude Code Workers
@@ -204,7 +209,7 @@ Anthropic's red team disclosed 500+ high-severity zero-day vulnerabilities disco
 - Network: strict egress controls (package registries only)
 
 **Orchestration:**
-- **Temporal** for durable workflow execution (scan -> fix -> verify -> price -> deliver)
+- **Temporal** for durable workflow execution (scan -> fix -> verify -> count LOC -> deliver)
 - **BullMQ** as lightweight ingestion queue before Temporal handoff
 - Auto-retry on worker crash (Temporal handles this natively)
 - Worker pool scales based on queue depth
@@ -220,19 +225,33 @@ Anthropic's red team disclosed 500+ high-severity zero-day vulnerabilities disco
 
 ### 3.4 Payment Layer
 
+**Subscription Tiers:**
+
+| Tier | Price | Fixes/Month | Priority Queue | API Access |
+|------|-------|-------------|----------------|------------|
+| **Free** | $0 | 0 (scans only) | No | No |
+| **Pro** | $19/mo | 5 | Yes | No |
+| **Enterprise** | $99/mo | Unlimited | Yes | Yes |
+
 **Fiat (Stripe):**
-- Stripe Meters API for pay-per-LOC billing
-- `lines_of_code_fixed` meter with sum aggregation
-- Graduated pricing: first 100 LOC at $0.01, bulk discounts possible
-- Stripe Checkout for one-time fix purchases
+- Stripe Subscriptions API for recurring billing
+- `POST /subscription/checkout` creates Stripe Checkout session (mode: "subscription")
+- Webhook handling for `customer.subscription.created/updated/deleted` and `invoice.payment_succeeded/failed`
+- Subscription management: cancel at period end, reactivate, change tier
 - npm: `stripe` (TypeScript SDK)
 
-**Crypto (Base/ETH):**
-- Custom USDC escrow smart contract on Base L2
-- Built with Foundry (Solidity testing + deployment)
-- Flow: User deposits USDC -> Fix verified -> User signs release -> Escrow pays ClawSecurity
-- TypeScript: Viem (backend), Wagmi (frontend wallet connection)
+**Crypto (USDC on Base L2):**
+- `ClawSubscription.sol` smart contract for on-chain subscription payments
+- Users call `subscribe(userId, amount, months)` with USDC approval
+- Contract tracks subscription periods and amounts
+- TypeScript: Viem (backend verification), Wagmi (frontend wallet connection)
 - Low gas fees on Base L2
+
+**Usage Tracking:**
+- `fixesUsedThisMonth` counter in subscriptions table
+- Incremented on each patch download via `incrementFixUsage()`
+- Monthly reset via `resetMonthlyUsage()` at period boundary
+- Pro tier gated at 5 fixes/month; Enterprise unlimited
 
 ---
 
@@ -351,7 +370,7 @@ A lightweight local security daemon for macOS and Linux that continuously monito
 | `@clawsec/shared` | Same TypeScript types for findings, scans, fixes |
 | `@clawsec/scanner` | Same 12+ custom Semgrep rules, same engine orchestration |
 | `@clawsec/fixer` | Same patch generation -- fix locally, not just in cloud |
-| `@clawsec/payment` | Same Stripe/USDC flow for Pro upgrades |
+| `@clawsec/payment` | Same Stripe subscriptions + USDC for plan upgrades |
 | `docs/openapi.yaml` | Desktop agent is another API client |
 | OTEL tracing | Desktop spans flow into same collector |
 | JWT / API keys | Same auth system, same user account |
@@ -409,10 +428,9 @@ CREATE TABLE rule_versions (
 
 | Tier | Price | Features |
 |------|-------|----------|
-| **Free** | $0 | File watcher, basic scans, 3 projects, local-only |
-| **Pro** | $9/mo | Real-time process/network monitoring, unlimited projects, cloud sync, auto-fix at $0.01/LOC |
-| **Team** | $29/mo/seat | Central dashboard, policy enforcement, audit logs, SSO, shared rule sets |
-| **Enterprise** | Custom | On-prem rule server, custom detection rules, SLA, dedicated support |
+| **Free** | $0 | Unlimited scans, file watcher, local-only findings, no fixes |
+| **Pro** | $19/mo | 5 fixes/month, priority queue, cloud sync, real-time monitoring |
+| **Enterprise** | $99/mo | Unlimited fixes, API access, team/org support, dedicated support |
 
 ### 5.7 Desktop Project Structure
 
@@ -505,8 +523,8 @@ rules:
 | **Cache/Queue** | Redis + BullMQ | Job ingestion, pub/sub for live streaming |
 | **Orchestration** | Temporal (TypeScript SDK) | Durable workflows for scan/fix pipelines |
 | **Sandboxing** | E2B / Firecracker microVMs | Isolated code execution per scan |
-| **Payment (fiat)** | Stripe Meters API | Pay-per-LOC with TypeScript SDK |
-| **Payment (crypto)** | Foundry + Viem + USDC on Base | Low-fee escrow contract |
+| **Payment (fiat)** | Stripe Subscriptions API | Recurring billing with TypeScript SDK |
+| **Payment (crypto)** | Foundry + Viem + USDC on Base | ClawSubscription contract for on-chain subs |
 | **Diff viewer** | react-diff-viewer-continued | Split before/after view |
 | **Terminal** | Xterm.js | Live worker logs in browser |
 | **Charts** | Recharts + Nivo | Security score gauges, radar charts |
@@ -547,17 +565,17 @@ clawsecurity/
 │   ├── fixer/                  # Remediation engine
 │   │   ├── patch/              # Patch generation + validation
 │   │   ├── verify/             # Re-scan after fix
-│   │   └── pricing/            # LOC counter + anti-fraud
+│   │   └── pricing/            # LOC counter (analytics)
 │   ├── payment/                # Payment processing
-│   │   ├── stripe/             # Stripe Meters integration
-│   │   └── crypto/             # Base/ETH escrow
+│   │   ├── stripe/             # Stripe Subscriptions + webhooks
+│   │   └── crypto/             # USDC subscription on Base L2
 │   ├── worker/                 # Remote CC worker runtime
 │   │   ├── temporal/           # Temporal workflow definitions
 │   │   ├── sandbox/            # E2B/Firecracker integration
 │   │   └── agent/              # Claude Code wrapper
 │   └── shared/                 # Shared types, utilities
-├── contracts/                  # Solidity escrow contracts
-│   ├── src/                    # Contract source
+├── contracts/                  # Solidity contracts (escrow + subscription)
+│   ├── src/                    # Contract source (ClawEscrow.sol, ClawSubscription.sol)
 │   ├── test/                   # Foundry tests
 │   └── script/                 # Deployment scripts
 ├── openclaw/                   # OpenClaw submodule (reference)
@@ -598,10 +616,10 @@ clawsecurity/
 4. Preview endpoint with redacted diffs
 
 ### Phase 4: Payment (Week 7-8)
-1. Stripe Meters integration for LOC billing
-2. Checkout flow for fix purchases
-3. Solidity escrow contract for Base L2
-4. Viem/Wagmi integration for crypto payments
+1. Stripe Subscriptions for recurring billing (Free/Pro/Enterprise)
+2. Subscription checkout + management flows
+3. ClawSubscription.sol contract for USDC on Base L2
+4. Viem/Wagmi integration for crypto subscription payments
 
 ### Phase 5: Worker Fleet (Week 9-10)
 1. Temporal workflow definitions
