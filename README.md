@@ -1,15 +1,15 @@
 # ClawSecurity
 
-> Free security scanning for OpenClaw agents and users. Paid remediation at $0.01/LOC.
+> Free security scanning for OpenClaw agents and users. Subscription-based remediation (Free / Pro $19/mo / Enterprise $99/mo).
 
 ClawSecurity is a security scanning and remediation platform built for the [OpenClaw](https://github.com/openclaw/openclaw) ecosystem. It uses an "Ant Colony" architecture -- a central Queen API coordinates a swarm of remote Claude Code worker agents that perform scanning and fixing.
 
 ## How It Works
 
 1. **Scan (Free)** -- Submit a repo and get a comprehensive security assessment using Semgrep, Trivy, and osv-scanner
-2. **Preview** -- See a redacted diff showing what will be fixed, with a price quote based on lines of code
-3. **Fix (Paid)** -- Pay $0.01 per line of code via Stripe or USDC on Base L2 to unlock the full patch
-4. **Apply** -- Download and apply the patch, or let a Claude Code worker apply it automatically
+2. **Preview** -- See a redacted diff showing what will be fixed
+3. **Subscribe** -- Choose a plan: Free (scans only), Pro ($19/mo, 5 fixes/month), or Enterprise ($99/mo, unlimited). Pay via Stripe or USDC on Base L2
+4. **Fix** -- Download and apply the patch, or let a Claude Code worker apply it automatically
 
 ## Architecture
 
@@ -29,25 +29,25 @@ Desktop Agent (Tauri)  ──sync──>  Queen API (same)
 |-------|------|
 | **Inquisitor** | Scans code with security engines, deduplicates findings |
 | **Surgeon** | Generates minimal security patches |
-| **Actuary** | Verifies fixes, counts LOC, calculates price |
-| **Treasurer** | Processes Stripe/crypto payments, releases patches |
+| **Actuary** | Verifies fixes, counts LOC |
+| **Treasurer** | Manages subscriptions (Stripe/USDC), gates patch access |
 
 ## Current Status
 
-**Phases 1-14 complete.** All packages built, tested, and integrated end-to-end.
+**Phases 1-15 complete.** All packages built, tested, and integrated end-to-end.
 
 | Package | Purpose | Tests |
 |---------|---------|-------|
 | `@clawsec/shared` | DB schema (Drizzle), types, migrations, seed data, desktop types | 118 |
 | `@clawsec/scanner` | Semgrep, Trivy, osv-scanner + 12 custom rules + Anthropic zero-day rules + rule registry | 110 |
-| `@clawsec/fixer` | Patch generation, verification, LOC pricing, redactor | 90 |
-| `@clawsec/payment` | Stripe Meters + USDC escrow on Base L2 | 65 |
-| `@clawsec/api` | Hono REST API + auth + OTEL tracing + graceful shutdown + OpenClaw plugin + sync API + rules API | 689 |
+| `@clawsec/fixer` | Patch generation, verification, LOC counting, redactor | 78 |
+| `@clawsec/payment` | Stripe subscriptions + USDC on Base L2 | 91 |
+| `@clawsec/api` | Hono REST API + auth + subscriptions + OTEL tracing + OpenClaw plugin + sync API | 741 |
 | `@clawsec/worker` | Temporal workflows + E2B sandbox + error recovery + circuit breaker | 133 |
-| `@clawsec/cli` | `clawsec scan/fix/report/schedule/integration/settings` | 53 |
-| `apps/web` | Next.js dashboard -- components, Web Vitals, E2E (Playwright) | 233 |
-| `apps/desktop` | Tauri 2 desktop agent -- Rust backend + React frontend | 141 |
-| **Total** | | **1,632** |
+| `@clawsec/cli` | `clawsec scan/fix/report/schedule/integration/settings` | 63 |
+| `apps/web` | Next.js dashboard -- pricing, billing, subscriptions, Web Vitals, E2E | 263 |
+| `apps/desktop` | Tauri 2 desktop agent -- Rust backend + React frontend | 152 |
+| **Total** | | **1,749** |
 
 **Dashboard** (`apps/web`): Next.js 16 + shadcn/ui, dark-mode-first. Pages: Dashboard, Scans, Scan Detail, Fixes, Fix Preview (react-diff-viewer), Monitor (Xterm.js), Billing, Integrations (GitHub repos), Schedules (cron scans), Settings (notifications). API client with WebSocket streaming, OWASP radar chart, loading skeletons, error boundaries.
 
@@ -57,13 +57,13 @@ Desktop Agent (Tauri)  ──sync──>  Queen API (same)
 
 **Cloud Sync** (`packages/api` + `packages/shared`): Desktop-to-cloud sync endpoints for findings and agent activity. Finding deduplication by fingerprint. Source field on findings (`cloud`, `desktop-watcher`, `desktop-process`, `desktop-network`, `desktop-skill`). Agent activity log and rule version tables.
 
-**Payment** (`apps/web`): Stripe Checkout flow with success/cancel pages. Wagmi/Viem wallet connection for USDC on Base L2 with approve + deposit escrow flow. Billing dashboard with stats, payment history, method filters, CSV export.
+**Payment** (`apps/web`): Three-tier subscription model (Free/Pro/Enterprise) with Stripe recurring subscriptions and USDC crypto option on Base L2. Pricing page, subscription management (change tier, cancel, reactivate), billing dashboard with usage tracking and payment history.
 
 **Worker Pool** (`packages/worker` + `packages/api`): Worker self-registration with heartbeat and stale detection. E2B sandbox integration with local fallback for isolated execution. Redis pub/sub live log streaming to WebSocket/xterm.js terminal. Pool capacity tracking and queue depth monitoring.
 
 **End-to-End Pipeline:** API → BullMQ → Temporal bridge → scan/fix workflows → results.
 
-**Smart Contracts** (`contracts/`): ClawEscrow.sol with Foundry tests.
+**Smart Contracts** (`contracts/`): ClawEscrow.sol + ClawSubscription.sol with Foundry tests.
 
 **Auth & Security** (`packages/api`): JWT + API key authentication, user registration/login, GitHub OAuth (authorize + callback). Security headers (CSP, HSTS, X-Frame-Options), CORS hardening, rate limiting, audit logging. Zod request validation on schedules, notifications, and GitHub routes.
 
@@ -110,11 +110,11 @@ Hosted on [Railway](https://railway.app) with PostgreSQL and Redis.
 | Database | PostgreSQL (Drizzle ORM) + SQLite (desktop) |
 | Queue | BullMQ + Temporal |
 | Sandbox | E2B / Firecracker microVMs |
-| Payment (fiat) | Stripe Meters API |
-| Payment (crypto) | USDC escrow on Base L2 (Foundry + Viem) |
+| Payment (fiat) | Stripe Subscriptions |
+| Payment (crypto) | USDC on Base L2 (Foundry + Viem) |
 | Auth | JWT (jose) + API keys + bcryptjs |
 | Observability | Pino logging + Prometheus (prom-client) + OpenTelemetry |
-| Testing | Vitest (1,632 tests) + Playwright E2E |
+| Testing | Vitest (1,749 tests) + Playwright E2E |
 | CLI | Commander.js (`clawsec` binary) |
 | CI/CD | GitHub Actions |
 | Hosting | Railway (API + Web + PostgreSQL + Redis) |
@@ -132,8 +132,8 @@ clawsecurity/
 ├── packages/
 │   ├── api/               # Hono API server (routes, auth, observability, middleware)
 │   ├── scanner/           # Scanner orchestrator (3 engines + 12 custom rules + rule registry)
-│   ├── fixer/             # Remediation engine (patch, verify, price, redact)
-│   ├── payment/           # Stripe Meters + USDC escrow (Base L2)
+│   ├── fixer/             # Remediation engine (patch, verify, LOC count, redact)
+│   ├── payment/           # Stripe subscriptions + USDC (Base L2)
 │   ├── worker/            # Temporal workflows + E2B sandbox + log streaming
 │   ├── cli/               # clawsec CLI (scan, fix, report)
 │   └── shared/            # DB schema, types, utilities, desktop types
@@ -150,7 +150,7 @@ clawsecurity/
 pnpm install
 pnpm dev        # API server (port 3001)
 pnpm dev:web    # Frontend (port 3000)
-pnpm test       # Run all 1,632 tests
+pnpm test       # Run all 1,749 tests
 pnpm check      # Type-check all packages
 ```
 

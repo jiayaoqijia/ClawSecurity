@@ -8,5 +8,5 @@ export {
   readSourceFile,
   generatePatch,
   verifyPatch,
-  calculatePrice,
+  countLoc,
 } from "./fix-activities.js";

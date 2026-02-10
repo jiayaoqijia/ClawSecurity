@@ -105,12 +105,10 @@ describe("FixWorkflowResult type", () => {
       status: "completed",
       patch: "--- a/src/app.ts\n+++ b/src/app.ts\n@@ -1,3 +1,3 @@",
       locCount: 10,
-      priceCents: 10,
     };
     expect(result.status).toBe("completed");
     expect(result.patch).toContain("---");
     expect(result.locCount).toBe(10);
-    expect(result.priceCents).toBe(10);
   });
 
   it("represents a failed fix without patch", () => {
@@ -121,7 +119,6 @@ describe("FixWorkflowResult type", () => {
     expect(result.status).toBe("failed");
     expect(result.patch).toBeUndefined();
     expect(result.locCount).toBeUndefined();
-    expect(result.priceCents).toBeUndefined();
   });
 
   it("has optional fields that can be zero", () => {
@@ -130,9 +127,7 @@ describe("FixWorkflowResult type", () => {
       status: "completed",
       patch: "",
       locCount: 0,
-      priceCents: 0,
     };
     expect(result.locCount).toBe(0);
-    expect(result.priceCents).toBe(0);
   });
 });

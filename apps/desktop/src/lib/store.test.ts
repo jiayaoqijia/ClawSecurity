@@ -71,6 +71,41 @@ describe("useAppStore", () => {
     useAppStore.getState().setIsScanning(true);
     expect(useAppStore.getState().isScanning).toBe(true);
   });
+
+  it("sets subscription", () => {
+    const sub = {
+      tier: "pro" as const,
+      status: "active" as const,
+      currentPeriodEnd: "2025-02-01T00:00:00Z",
+      cancelAtPeriodEnd: false,
+      limits: {
+        scansPerMonth: -1,
+        fixesPerMonth: 5,
+        priorityQueue: true,
+        teamMembers: 0,
+        apiAccess: false,
+        dedicatedSupport: false,
+      },
+    };
+    useAppStore.getState().setSubscription(sub);
+    expect(useAppStore.getState().subscription).toEqual(sub);
+  });
+
+  it("sets usage", () => {
+    const usage = {
+      fixesUsedThisMonth: 3,
+      fixesRemaining: 2,
+      scansThisMonth: 10,
+      periodEnd: "2025-02-01T00:00:00Z",
+    };
+    useAppStore.getState().setUsage(usage);
+    expect(useAppStore.getState().usage).toEqual(usage);
+  });
+
+  it("clears subscription to null", () => {
+    useAppStore.getState().setSubscription(null);
+    expect(useAppStore.getState().subscription).toBeNull();
+  });
 });
 
 describe("getFilteredFindings", () => {

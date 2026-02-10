@@ -12,6 +12,7 @@ import {
   CalendarClock,
   Settings,
   Shield,
+  Tags,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -20,6 +21,7 @@ const navItems = [
   { href: "/scans", label: "Scans", icon: ScanSearch },
   { href: "/fixes", label: "Fixes", icon: Wrench },
   { href: "/monitor", label: "Monitor", icon: Activity },
+  { href: "/pricing", label: "Pricing", icon: Tags },
   { href: "/billing", label: "Billing", icon: CreditCard },
   { href: "/integrations", label: "Integrations", icon: GitBranch },
   { href: "/schedules", label: "Schedules", icon: CalendarClock },

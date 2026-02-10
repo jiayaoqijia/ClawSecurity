@@ -73,7 +73,6 @@ describe("startFixWorker", () => {
       patch: "--- a/file.ts\n+++ b/file.ts",
       redactedPatch: "@@@ REDACTED @@@",
       locCount: 5,
-      priceCents: 5,
       verified: false,
       confidence: "medium" as const,
     };
@@ -120,7 +119,6 @@ describe("startFixWorker", () => {
       patch: "",
       redactedPatch: "",
       locCount: 0,
-      priceCents: 0,
       verified: true,
       confidence: "high",
     });

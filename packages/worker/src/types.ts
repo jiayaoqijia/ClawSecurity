@@ -36,5 +36,4 @@ export interface FixWorkflowResult {
   status: "completed" | "failed";
   patch?: string;
   locCount?: number;
-  priceCents?: number;
 }

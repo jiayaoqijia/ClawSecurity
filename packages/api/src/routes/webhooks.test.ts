@@ -23,8 +23,16 @@ vi.mock("drizzle-orm", () => ({
   eq: vi.fn((...args: unknown[]) => args),
 }));
 
+// Mock subscription service
+vi.mock("../services/subscription-service.js", () => ({
+  handleSubscriptionWebhook: vi.fn().mockResolvedValue(undefined),
+}));
+
 const { handleWebhook } = await import("@clawsec/payment");
 const { db } = await import("../db/index.js");
+const { handleSubscriptionWebhook } = await import(
+  "../services/subscription-service.js"
+);
 const { webhooks } = await import("./webhooks.js");
 
 function buildApp() {
@@ -53,11 +61,11 @@ describe("webhooks routes", () => {
       expect(handleWebhook).not.toHaveBeenCalled();
     });
 
-    it("processes completed checkout and updates payment", async () => {
+    it("processes completed checkout payment and updates payment", async () => {
       vi.mocked(handleWebhook).mockReturnValue({
         event: "checkout.session.completed",
+        type: "payment",
         fixId: "fix-001",
-        status: "completed",
       });
 
       const mockSet = vi.fn().mockReturnThis();
@@ -82,11 +90,10 @@ describe("webhooks routes", () => {
       expect(mockSet).toHaveBeenCalledWith({ status: "completed" });
     });
 
-    it("does not update DB for completed checkout without fixId", async () => {
+    it("does not update DB for payment without fixId", async () => {
       vi.mocked(handleWebhook).mockReturnValue({
         event: "checkout.session.completed",
-        fixId: null,
-        status: "completed",
+        type: "payment",
       });
 
       const res = await app.request("/api/v1/webhooks/stripe", {
@@ -104,8 +111,7 @@ describe("webhooks routes", () => {
     it("does not update DB for ignored events", async () => {
       vi.mocked(handleWebhook).mockReturnValue({
         event: "payment_intent.succeeded",
-        fixId: null,
-        status: "ignored",
+        type: "ignored",
       });
 
       const res = await app.request("/api/v1/webhooks/stripe", {
@@ -118,6 +124,28 @@ describe("webhooks routes", () => {
       const body = await res.json();
       expect(body.received).toBe(true);
       expect(body.event).toBe("payment_intent.succeeded");
+      expect(db.update).not.toHaveBeenCalled();
+    });
+
+    it("routes subscription events to handleSubscriptionWebhook", async () => {
+      const webhookResult = {
+        event: "customer.subscription.created",
+        type: "subscription" as const,
+        subscriptionId: "sub_123",
+        customerId: "cus_456",
+        tier: "pro" as const,
+        status: "active" as const,
+      };
+      vi.mocked(handleWebhook).mockReturnValue(webhookResult);
+
+      const res = await app.request("/api/v1/webhooks/stripe", {
+        method: "POST",
+        body: "webhook-body",
+        headers: { "stripe-signature": "sig_sub_test" },
+      });
+
+      expect(res.status).toBe(200);
+      expect(handleSubscriptionWebhook).toHaveBeenCalledWith(webhookResult);
       expect(db.update).not.toHaveBeenCalled();
     });
 
@@ -186,8 +214,8 @@ describe("webhooks routes", () => {
     it("handles DB update failure after successful webhook verification", async () => {
       vi.mocked(handleWebhook).mockReturnValue({
         event: "checkout.session.completed",
+        type: "payment",
         fixId: "fix-db-fail",
-        status: "completed",
       });
 
       const mockSet = vi.fn().mockReturnThis();
@@ -212,8 +240,7 @@ describe("webhooks routes", () => {
     it("passes raw body text and signature to handleWebhook", async () => {
       vi.mocked(handleWebhook).mockReturnValue({
         event: "checkout.session.completed",
-        fixId: null,
-        status: "completed",
+        type: "payment",
       });
 
       const rawBody = '{"type":"checkout.session.completed","data":{}}';

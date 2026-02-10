@@ -15,6 +15,7 @@ import { notifications } from "./routes/notifications.js";
 import { rules } from "./routes/rules.js";
 import { schedules } from "./routes/schedules.js";
 import { sync } from "./routes/sync.js";
+import { subscription, plans } from "./routes/subscription.js";
 import { attachWebSocketServer } from "./ws/stream.js";
 import { requestIdMiddleware } from "./middleware/request-id.js";
 import { logger } from "./observability/logger.js";
@@ -46,6 +47,7 @@ app.use("/api/v1/scan", async (c, next) => {
 app.use("/api/v1/fix/*", requireAuth);
 app.use("/api/v1/billing/*", requireAuth);
 app.use("/api/v1/sync/*", requireAuth);
+app.use("/api/v1/subscription/*", requireAuth);
 
 // Global error handler
 app.onError((err, c) => {
@@ -72,6 +74,8 @@ app.route("/api/v1/notifications", notifications);
 app.route("/api/v1/rules", rules);
 app.route("/api/v1/schedules", schedules);
 app.route("/api/v1/sync", sync);
+app.route("/api/v1/subscription", subscription);
+app.route("/api/v1/plans", plans);
 
 // Start server
 const port = parseInt(process.env["PORT"] ?? "3001", 10);

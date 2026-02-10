@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -13,8 +14,18 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { CreditCard, Wallet, Receipt, Download, Filter } from "lucide-react";
-import { useBillingStats, useBillingHistory } from "@/lib/hooks/use-billing";
+import {
+  CreditCard,
+  Wallet,
+  Receipt,
+  Download,
+  Filter,
+  Crown,
+  BarChart3,
+  CalendarDays,
+} from "lucide-react";
+import { useSubscription } from "@/lib/hooks/use-subscription";
+import { useBillingHistory } from "@/lib/hooks/use-billing";
 import type { BillingHistoryItem } from "@/lib/api";
 
 function exportCsv(history: BillingHistoryItem[]) {
@@ -72,6 +83,12 @@ function HistorySkeleton() {
   );
 }
 
+const tierPrices: Record<string, string> = {
+  free: "$0/mo",
+  pro: "$19/mo",
+  enterprise: "$99/mo",
+};
+
 const methodLabels: Record<string, string> = {
   all: "All Methods",
   stripe: "Stripe",
@@ -82,53 +99,101 @@ export default function BillingPage() {
   const [days, setDays] = useState<number | undefined>(undefined);
   const [method, setMethod] = useState<string | undefined>(undefined);
 
-  const { stats, isLoading: statsLoading } = useBillingStats();
+  const { subscription, usage, isLoading: subLoading } = useSubscription();
   const { history, isLoading: historyLoading } = useBillingHistory({
     days,
     method,
   });
 
   const daysValue = days?.toString() ?? "all";
+  const tier = subscription?.tier ?? "free";
+  const isFreeTier = tier === "free";
+  const isPro = tier === "pro";
+  const isEnterprise = tier === "enterprise";
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-3xl font-bold tracking-tight">Billing</h1>
-        <p className="text-muted-foreground">Payment history and usage</p>
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-3xl font-bold tracking-tight">Billing</h1>
+          <p className="text-muted-foreground">
+            Subscription and payment history
+          </p>
+        </div>
+        {!isFreeTier && (
+          <Button variant="outline" asChild>
+            <Link href="/billing/manage">Manage Subscription</Link>
+          </Button>
+        )}
       </div>
 
-      {statsLoading ? (
+      {subLoading ? (
         <StatsSkeleton />
       ) : (
         <div className="grid gap-4 sm:grid-cols-3">
           <Card>
             <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium">Total Spent</CardTitle>
+              <CardTitle className="flex items-center gap-2 text-sm font-medium">
+                <Crown className="h-4 w-4" />
+                Current Plan
+              </CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold">
-                ${stats?.totalSpent.toFixed(2) ?? "0.00"}
-              </div>
+              <div className="text-2xl font-bold capitalize">{tier}</div>
+              <p className="text-sm text-muted-foreground">
+                {tierPrices[tier] ?? "$0/mo"}
+              </p>
+              {subscription?.cancelAtPeriodEnd && (
+                <Badge variant="outline" className="mt-2 text-yellow-400">
+                  Cancels at period end
+                </Badge>
+              )}
             </CardContent>
           </Card>
           <Card>
             <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium">LOC Fixed</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{stats?.totalLoc ?? 0}</div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium">
-                Effective Rate
+              <CardTitle className="flex items-center gap-2 text-sm font-medium">
+                <BarChart3 className="h-4 w-4" />
+                Usage
               </CardTitle>
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold">
-                ${stats?.averageRate.toFixed(2) ?? "0.01"}/LOC
+                {isFreeTier
+                  ? "\u2014"
+                  : isEnterprise
+                    ? "Unlimited"
+                    : `${usage?.fixesUsedThisMonth ?? 0}/5`}
               </div>
+              <p className="text-sm text-muted-foreground">
+                {isFreeTier
+                  ? "No fix access"
+                  : isEnterprise
+                    ? "Fixes this month"
+                    : "Fixes used this month"}
+              </p>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="flex items-center gap-2 text-sm font-medium">
+                <CalendarDays className="h-4 w-4" />
+                Next Billing
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">
+                {isFreeTier
+                  ? "Free"
+                  : subscription?.currentPeriodEnd
+                    ? new Date(
+                        subscription.currentPeriodEnd,
+                      ).toLocaleDateString()
+                    : "\u2014"}
+              </div>
+              <p className="text-sm text-muted-foreground">
+                {isFreeTier ? "No billing" : "Next renewal date"}
+              </p>
             </CardContent>
           </Card>
         </div>
@@ -201,7 +266,8 @@ export default function BillingPage() {
                   <div className="flex items-center justify-between py-3">
                     <div className="space-y-1">
                       <p className="text-sm font-medium">
-                        Fix {payment.fixId.slice(0, 8)}
+                        Subscription{" "}
+                        {payment.fixId.slice(0, 8)}
                       </p>
                       <p className="text-xs text-muted-foreground">
                         {new Date(payment.createdAt).toLocaleDateString()}

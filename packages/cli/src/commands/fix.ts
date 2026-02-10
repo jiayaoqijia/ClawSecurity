@@ -2,8 +2,42 @@ import { readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import type { Command } from "commander";
 import { generatePatch } from "@clawsec/fixer";
-import type { Finding } from "@clawsec/shared";
+import type { Finding, SubscriptionTier } from "@clawsec/shared";
 import { generateId } from "@clawsec/shared";
+
+export interface SubscriptionCheckResult {
+  tier: SubscriptionTier;
+  fixesUsedThisMonth: number;
+  fixesRemaining: number;
+}
+
+/**
+ * Check subscription status before applying a fix.
+ * Returns null if the fix should proceed, or an error message string otherwise.
+ */
+export function checkSubscriptionGate(
+  sub: SubscriptionCheckResult,
+): string | null {
+  if (sub.tier === "free") {
+    return "Subscription required. Upgrade at https://clawsec.dev/pricing";
+  }
+  if (sub.tier === "pro" && sub.fixesRemaining <= 0) {
+    return `Fix limit reached (${sub.fixesUsedThisMonth}/${sub.fixesUsedThisMonth} this month). Upgrade to Enterprise for unlimited.`;
+  }
+  return null;
+}
+
+/**
+ * Format the post-fix usage message.
+ */
+export function formatFixUsage(sub: SubscriptionCheckResult): string {
+  if (sub.tier === "enterprise") {
+    return "Fix applied. Unlimited fixes remaining.";
+  }
+  const remaining = sub.fixesRemaining - 1;
+  const total = sub.fixesUsedThisMonth + sub.fixesRemaining;
+  return `Fix applied. ${remaining}/${total} fixes remaining this month.`;
+}
 
 /**
  * Build a mock Finding from a rule ID and file path.
@@ -33,11 +67,31 @@ export function registerFixCommand(program: Command): void {
     .requiredOption("--finding <ruleId>", "Rule ID to generate a fix for")
     .option("--apply", "Apply the fix directly to the file")
     .option("--output <file>", "Save the patch to a file")
+    .option("--subscription <json>", "Subscription status JSON for gating")
     .action(
       async (
         targetPath: string,
-        opts: { finding: string; apply?: boolean; output?: string },
+        opts: {
+          finding: string;
+          apply?: boolean;
+          output?: string;
+          subscription?: string;
+        },
       ) => {
+        // Check subscription gating when subscription data is provided
+        let subCheck: SubscriptionCheckResult | null = null;
+        if (opts.subscription) {
+          try {
+            subCheck = JSON.parse(opts.subscription) as SubscriptionCheckResult;
+            const gateMsg = checkSubscriptionGate(subCheck);
+            if (gateMsg) {
+              console.log(gateMsg);
+              return;
+            }
+          } catch {
+            // Ignore invalid JSON, proceed without gating
+          }
+        }
         const absPath = resolve(targetPath);
         const sourceCode = await readFile(absPath, "utf-8");
         const finding = mockFinding(opts.finding, targetPath);
@@ -71,6 +125,9 @@ export function registerFixCommand(program: Command): void {
           if (fixedCode !== sourceCode) {
             await writeFile(absPath, fixedCode, "utf-8");
             console.log(`Fix applied to ${absPath}`);
+            if (subCheck) {
+              console.log(formatFixUsage(subCheck));
+            }
           } else {
             console.log("No changes to apply.");
           }

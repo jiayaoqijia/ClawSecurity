@@ -31,6 +31,7 @@ const navLabels = [
   "Scans",
   "Fixes",
   "Monitor",
+  "Pricing",
   "Billing",
   "Integrations",
   "Schedules",
@@ -42,6 +43,7 @@ const navHrefs = [
   "/scans",
   "/fixes",
   "/monitor",
+  "/pricing",
   "/billing",
   "/integrations",
   "/schedules",
@@ -80,9 +82,9 @@ describe("Sidebar", () => {
     }
   });
 
-  it("renders at least 8 navigation links", () => {
+  it("renders at least 9 navigation links", () => {
     render(<Sidebar />);
     const links = screen.getAllByRole("link");
-    expect(links.length).toBeGreaterThanOrEqual(8);
+    expect(links.length).toBeGreaterThanOrEqual(9);
   });
 });

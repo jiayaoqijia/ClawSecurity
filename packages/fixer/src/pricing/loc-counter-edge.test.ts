@@ -1,34 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { calculatePrice, quoteFromDiff, countMeaningfulLoc } from "./loc-counter.js";
-
-describe("calculatePrice edge cases", () => {
-  it("handles very large LOC counts", () => {
-    const quote = calculatePrice(100_000);
-    expect(quote.priceCents).toBe(100_000);
-    expect(quote.locCount).toBe(100_000);
-  });
-
-  it("handles fractional rate per LOC", () => {
-    const quote = calculatePrice(10, 0.5);
-    expect(quote.priceCents).toBe(5);
-  });
-
-  it("handles zero rate", () => {
-    const quote = calculatePrice(100, 0);
-    expect(quote.priceCents).toBe(0);
-  });
-
-  it("always returns usd currency", () => {
-    expect(calculatePrice(1).currency).toBe("usd");
-    expect(calculatePrice(0).currency).toBe("usd");
-    expect(calculatePrice(999, 5).currency).toBe("usd");
-  });
-
-  it("handles 1 LOC at default rate", () => {
-    const quote = calculatePrice(1);
-    expect(quote.priceCents).toBe(1);
-  });
-});
+import { countMeaningfulLoc } from "./loc-counter.js";
 
 describe("countMeaningfulLoc edge cases", () => {
   it("counts lines starting with + in varied positions", () => {
@@ -86,54 +57,5 @@ describe("countMeaningfulLoc edge cases", () => {
 
     // Implementation may or may not count braces; verify it runs
     expect(countMeaningfulLoc(diff)).toBeGreaterThanOrEqual(1);
-  });
-});
-
-describe("quoteFromDiff edge cases", () => {
-  it("handles diff with custom rate", () => {
-    const diff = [
-      "+++ b/file.ts",
-      "+const a = 1;",
-      "+const b = 2;",
-    ].join("\n");
-
-    const quote = quoteFromDiff(diff, 5);
-    expect(quote.locCount).toBe(2);
-    expect(quote.priceCents).toBe(10);
-  });
-
-  it("handles diff with only non-meaningful additions", () => {
-    const diff = [
-      "+++ b/file.ts",
-      "+// comment only",
-      "+",
-      "+/* block */",
-    ].join("\n");
-
-    const quote = quoteFromDiff(diff);
-    expect(quote.locCount).toBe(0);
-    expect(quote.priceCents).toBe(0);
-  });
-
-  it("handles multiline diff with multiple hunks", () => {
-    const diff = [
-      "--- a/file.ts",
-      "+++ b/file.ts",
-      "@@ -1,3 +1,4 @@",
-      " const x = 1;",
-      "-const y = eval(z);",
-      "+const y = JSON.parse(z);",
-      "+const extra = true;",
-      "@@ -10,3 +11,4 @@",
-      " function foo() {",
-      "-  return bar;",
-      "+  return sanitize(bar);",
-      "+  // added safety check",
-      " }",
-    ].join("\n");
-
-    const quote = quoteFromDiff(diff);
-    // JSON.parse, extra, sanitize are meaningful; the comment is not
-    expect(quote.locCount).toBe(3);
   });
 });

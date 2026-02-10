@@ -1,13 +1,32 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import BillingPage from "./page";
 
-const mockUseBillingStats = vi.fn();
+const mockUseSubscription = vi.fn();
 const mockUseBillingHistory = vi.fn();
 
+vi.mock("@/lib/hooks/use-subscription", () => ({
+  useSubscription: (...args: unknown[]) => mockUseSubscription(...args),
+}));
+
 vi.mock("@/lib/hooks/use-billing", () => ({
-  useBillingStats: (...args: unknown[]) => mockUseBillingStats(...args),
   useBillingHistory: (...args: unknown[]) => mockUseBillingHistory(...args),
+}));
+
+vi.mock("next/link", () => ({
+  default: ({
+    children,
+    href,
+    ...props
+  }: {
+    children: React.ReactNode;
+    href: string;
+    className?: string;
+  }) => (
+    <a href={href} {...props}>
+      {children}
+    </a>
+  ),
 }));
 
 vi.mock("@/lib/utils", () => ({
@@ -57,6 +76,7 @@ vi.mock("@/components/ui/button", () => ({
     variant?: string;
     size?: string;
     className?: string;
+    asChild?: boolean;
   }) => <button {...props}>{children}</button>,
 }));
 
@@ -73,16 +93,11 @@ vi.mock("@/components/ui/skeleton", () => ({
 vi.mock("@/components/ui/tabs", () => ({
   Tabs: ({
     children,
-    onValueChange,
   }: {
     children: React.ReactNode;
     value?: string;
     onValueChange?: (v: string) => void;
-  }) => (
-    <div data-testid="tabs" data-onvaluechange={onValueChange ? "yes" : "no"}>
-      {children}
-    </div>
-  ),
+  }) => <div data-testid="tabs">{children}</div>,
   TabsList: ({ children }: { children: React.ReactNode }) => (
     <div>{children}</div>
   ),
@@ -123,6 +138,9 @@ vi.mock("lucide-react", () => ({
   Receipt: () => <span data-testid="icon-receipt" />,
   Download: () => <span data-testid="icon-download" />,
   Filter: () => <span data-testid="icon-filter" />,
+  Crown: () => <span data-testid="icon-crown" />,
+  BarChart3: () => <span data-testid="icon-barchart" />,
+  CalendarDays: () => <span data-testid="icon-calendar" />,
 }));
 
 describe("BillingPage", () => {
@@ -131,8 +149,9 @@ describe("BillingPage", () => {
   });
 
   it("renders billing heading", () => {
-    mockUseBillingStats.mockReturnValue({
-      stats: null,
+    mockUseSubscription.mockReturnValue({
+      subscription: { tier: "free", cancelAtPeriodEnd: false },
+      usage: null,
       isLoading: false,
     });
     mockUseBillingHistory.mockReturnValue({
@@ -143,9 +162,10 @@ describe("BillingPage", () => {
     expect(screen.getAllByText("Billing").length).toBeGreaterThanOrEqual(1);
   });
 
-  it("shows loading skeletons when stats are loading", () => {
-    mockUseBillingStats.mockReturnValue({
-      stats: null,
+  it("shows loading skeletons when subscription is loading", () => {
+    mockUseSubscription.mockReturnValue({
+      subscription: null,
+      usage: null,
       isLoading: true,
     });
     mockUseBillingHistory.mockReturnValue({
@@ -157,57 +177,10 @@ describe("BillingPage", () => {
     expect(skeletons.length).toBeGreaterThan(0);
   });
 
-  it("renders billing stats when loaded", () => {
-    mockUseBillingStats.mockReturnValue({
-      stats: { totalSpent: 1.5, totalLoc: 150, averageRate: 0.01 },
-      isLoading: false,
-    });
-    mockUseBillingHistory.mockReturnValue({
-      history: [],
-      isLoading: false,
-    });
-    render(<BillingPage />);
-    expect(screen.getAllByText("$1.50").length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText("150").length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText("$0.01/LOC").length).toBeGreaterThanOrEqual(1);
-  });
-
-  it("renders payment history items", () => {
-    mockUseBillingStats.mockReturnValue({
-      stats: { totalSpent: 0.2, totalLoc: 20, averageRate: 0.01 },
-      isLoading: false,
-    });
-    mockUseBillingHistory.mockReturnValue({
-      history: [
-        {
-          id: "p1",
-          fixId: "fix-001-abc-def-ghi",
-          amount: 0.08,
-          method: "stripe",
-          status: "completed",
-          createdAt: "2026-02-09T00:00:00.000Z",
-        },
-        {
-          id: "p2",
-          fixId: "fix-002-abc-def-ghi",
-          amount: 0.12,
-          method: "crypto",
-          status: "completed",
-          createdAt: "2026-02-08T00:00:00.000Z",
-        },
-      ],
-      isLoading: false,
-    });
-    render(<BillingPage />);
-    expect(screen.getByText("Fix fix-001-")).toBeDefined();
-    expect(screen.getByText("Fix fix-002-")).toBeDefined();
-    expect(screen.getByText("$0.08")).toBeDefined();
-    expect(screen.getByText("$0.12")).toBeDefined();
-  });
-
-  it("shows empty message when no payments match filters", () => {
-    mockUseBillingStats.mockReturnValue({
-      stats: { totalSpent: 0, totalLoc: 0, averageRate: 0.01 },
+  it("renders Current Plan card with tier name", () => {
+    mockUseSubscription.mockReturnValue({
+      subscription: { tier: "pro", cancelAtPeriodEnd: false },
+      usage: { fixesUsedThisMonth: 2 },
       isLoading: false,
     });
     mockUseBillingHistory.mockReturnValue({
@@ -216,14 +189,16 @@ describe("BillingPage", () => {
     });
     render(<BillingPage />);
     expect(
-      screen.getAllByText("No payments found for the selected filters.")
-        .length,
+      screen.getAllByText("Current Plan").length,
     ).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText("pro").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText("$19/mo").length).toBeGreaterThanOrEqual(1);
   });
 
-  it("renders export CSV button disabled when no history", () => {
-    mockUseBillingStats.mockReturnValue({
-      stats: { totalSpent: 0, totalLoc: 0, averageRate: 0.01 },
+  it("renders Usage card showing fixes used for Pro", () => {
+    mockUseSubscription.mockReturnValue({
+      subscription: { tier: "pro", cancelAtPeriodEnd: false },
+      usage: { fixesUsedThisMonth: 3 },
       isLoading: false,
     });
     mockUseBillingHistory.mockReturnValue({
@@ -231,14 +206,82 @@ describe("BillingPage", () => {
       isLoading: false,
     });
     render(<BillingPage />);
-    const exportBtns = screen.getAllByText("Export CSV");
-    const btn = exportBtns[0]?.closest("button");
-    expect(btn?.disabled).toBe(true);
+    expect(screen.getAllByText("3/5").length).toBeGreaterThanOrEqual(1);
+  });
+
+  it("renders Unlimited for enterprise usage", () => {
+    mockUseSubscription.mockReturnValue({
+      subscription: { tier: "enterprise", cancelAtPeriodEnd: false },
+      usage: { fixesUsedThisMonth: 50 },
+      isLoading: false,
+    });
+    mockUseBillingHistory.mockReturnValue({
+      history: [],
+      isLoading: false,
+    });
+    render(<BillingPage />);
+    expect(screen.getAllByText("Unlimited").length).toBeGreaterThanOrEqual(1);
+  });
+
+  it("renders dash for free tier usage", () => {
+    mockUseSubscription.mockReturnValue({
+      subscription: { tier: "free", cancelAtPeriodEnd: false },
+      usage: null,
+      isLoading: false,
+    });
+    mockUseBillingHistory.mockReturnValue({
+      history: [],
+      isLoading: false,
+    });
+    render(<BillingPage />);
+    expect(screen.getAllByText("\u2014").length).toBeGreaterThanOrEqual(1);
+  });
+
+  it("renders payment history with Subscription label", () => {
+    mockUseSubscription.mockReturnValue({
+      subscription: { tier: "pro", cancelAtPeriodEnd: false },
+      usage: { fixesUsedThisMonth: 1 },
+      isLoading: false,
+    });
+    mockUseBillingHistory.mockReturnValue({
+      history: [
+        {
+          id: "p1",
+          fixId: "sub-001-abc-def-ghi",
+          amount: 19.0,
+          method: "stripe",
+          status: "completed",
+          createdAt: "2026-02-01T00:00:00Z",
+        },
+      ],
+      isLoading: false,
+    });
+    render(<BillingPage />);
+    expect(
+      screen.getAllByText(/Subscription/).length,
+    ).toBeGreaterThanOrEqual(1);
+  });
+
+  it("shows Manage Subscription button for paid tiers", () => {
+    mockUseSubscription.mockReturnValue({
+      subscription: { tier: "pro", cancelAtPeriodEnd: false },
+      usage: { fixesUsedThisMonth: 0 },
+      isLoading: false,
+    });
+    mockUseBillingHistory.mockReturnValue({
+      history: [],
+      isLoading: false,
+    });
+    render(<BillingPage />);
+    expect(
+      screen.getAllByText("Manage Subscription").length,
+    ).toBeGreaterThanOrEqual(1);
   });
 
   it("renders time range tabs", () => {
-    mockUseBillingStats.mockReturnValue({
-      stats: null,
+    mockUseSubscription.mockReturnValue({
+      subscription: { tier: "free", cancelAtPeriodEnd: false },
+      usage: null,
       isLoading: false,
     });
     mockUseBillingHistory.mockReturnValue({

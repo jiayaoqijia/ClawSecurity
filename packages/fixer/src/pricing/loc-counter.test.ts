@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { calculatePrice, quoteFromDiff, countMeaningfulLoc } from "./loc-counter.js";
+import { countMeaningfulLoc } from "./loc-counter.js";
 
 describe("countMeaningfulLoc", () => {
   it("counts added lines in a normal diff", () => {
@@ -94,38 +94,5 @@ describe("countMeaningfulLoc", () => {
     ].join("\n");
 
     expect(countMeaningfulLoc(diff)).toBe(0);
-  });
-});
-
-describe("calculatePrice", () => {
-  it("calculates price at default rate (1 cent/LOC)", () => {
-    const quote = calculatePrice(10);
-    expect(quote.locCount).toBe(10);
-    expect(quote.priceCents).toBe(10);
-    expect(quote.currency).toBe("usd");
-  });
-
-  it("calculates price at custom rate", () => {
-    const quote = calculatePrice(50, 2);
-    expect(quote.priceCents).toBe(100);
-  });
-
-  it("returns 0 for 0 LOC", () => {
-    const quote = calculatePrice(0);
-    expect(quote.priceCents).toBe(0);
-  });
-});
-
-describe("quoteFromDiff", () => {
-  it("creates a quote from a unified diff", () => {
-    const diff = [
-      "+++ b/file.ts",
-      "+const a = sanitize(input);",
-      "+const b = query(a);",
-    ].join("\n");
-
-    const quote = quoteFromDiff(diff);
-    expect(quote.locCount).toBe(2);
-    expect(quote.priceCents).toBe(2);
   });
 });

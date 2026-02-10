@@ -7,6 +7,7 @@ import {
   dismissFinding,
   syncToCloud,
   checkRuleUpdates,
+  getSubscription,
 } from "./api";
 
 // Use vi.hoisted so the mock fn is available in the hoisted vi.mock factory
@@ -135,5 +136,39 @@ describe("api", () => {
       error: null,
     });
     await expect(getFindings()).rejects.toThrow("Unknown error");
+  });
+
+  it("getSubscription returns subscription and usage", async () => {
+    const mockData = {
+      subscription: {
+        tier: "pro",
+        status: "active",
+        currentPeriodEnd: "2025-02-01T00:00:00Z",
+        cancelAtPeriodEnd: false,
+        limits: {
+          scansPerMonth: -1,
+          fixesPerMonth: 5,
+          priorityQueue: true,
+          teamMembers: 0,
+          apiAccess: false,
+          dedicatedSupport: false,
+        },
+      },
+      usage: {
+        fixesUsedThisMonth: 3,
+        fixesRemaining: 2,
+        scansThisMonth: 10,
+        periodEnd: "2025-02-01T00:00:00Z",
+      },
+    };
+    mockInvoke.mockResolvedValue({
+      success: true,
+      data: mockData,
+      error: null,
+    });
+
+    const result = await getSubscription();
+    expect(result.subscription.tier).toBe("pro");
+    expect(result.usage.fixesUsedThisMonth).toBe(3);
   });
 });

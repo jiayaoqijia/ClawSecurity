@@ -8,8 +8,8 @@
 - Source code: `packages/` (monorepo with pnpm workspaces)
   - `packages/api/` - Hono REST API server + WebSocket + Temporal bridge + billing + webhooks
   - `packages/scanner/` - Security scanner orchestrator (Semgrep, Trivy, osv-scanner) + 12 custom rules
-  - `packages/fixer/` - Remediation engine (patch generation, verification, pricing)
-  - `packages/payment/` - Stripe Meters + USDC escrow on Base L2
+  - `packages/fixer/` - Remediation engine (patch generation, verification, LOC counting)
+  - `packages/payment/` - Stripe subscriptions + USDC on Base L2
   - `packages/worker/` - Temporal workflows + E2B sandbox + scheduled scans + log streaming
   - `packages/cli/` - `clawsec` CLI tool (scan, fix, report commands)
   - `packages/shared/` - Shared types, DB schema, Drizzle migrations
@@ -25,7 +25,7 @@
 - Runtime baseline: Node **22+**, pnpm **10+**
 - Install deps: `pnpm install`
 - Type-check/build: `pnpm build` (or `pnpm check` for type-check only)
-- Tests: `pnpm test` (vitest, 1632 tests across 142 test files)
+- Tests: `pnpm test` (vitest, 1749 tests across 160+ test files)
 - CLI: `pnpm --filter @clawsec/cli` or `npx clawsec scan <path>`
 - Dev API: `pnpm dev` (port 3001)
 - Dev frontend: `pnpm dev:web` (port 3000)
@@ -45,7 +45,7 @@
 - Naming: match source names with `*.test.ts`; e2e in `*.e2e.test.ts`.
 - Run `pnpm test` before pushing when you touch logic.
 - Mock external dependencies (execa, Stripe SDK, Viem) using `vi.mock()`.
-- Current: 1632 tests across shared (118), scanner (110), fixer (90), payment (65), api (689), worker (133), cli (53), web (233), desktop (141).
+- Current: 1749 tests across shared (118), scanner (110), fixer (78), payment (91), api (741), worker (133), cli (63), web (263), desktop (152).
 
 ## Commit Rules
 
@@ -86,7 +86,7 @@
 - **DB:** PostgreSQL with Drizzle ORM (`packages/shared/src/db/schema.ts`)
 - **Queue:** BullMQ (ingestion) + Temporal (workflow orchestration)
 - **Sandbox:** E2B / Firecracker microVMs for isolated scan execution
-- **Payment:** Stripe Meters API (fiat) + USDC escrow on Base L2 (crypto)
+- **Payment:** Stripe subscriptions (fiat) + USDC on Base L2 (crypto). Three tiers: Free (scans only), Pro ($19/mo, 5 fixes), Enterprise ($99/mo, unlimited)
 - **Frontend:** Next.js 16 + shadcn/ui + Tailwind CSS v4, dark-mode-first
 - **UI Components:** react-diff-viewer-continued, Xterm.js, Recharts, Nivo
 - **Worker:** Temporal workflows + activities wrapping scanner/fixer (`packages/worker/`)
@@ -110,3 +110,4 @@
 - Phase 12 (Production Hardening): Done -- Next.js config (turbopack.root, security headers, API proxy), CI pipeline (build + Playwright), Docker optimization, Redis-backed rate limiter with headers, graceful shutdown + /healthz, plugin wired to real services, worker error recovery (retry/DLQ/circuit breaker), migration rollback, OpenAPI spec sync (auth endpoints), OTEL distributed tracing, Web Vitals, performance benchmarks, 1129 tests
 - Phase 13 (Desktop Agent): Done -- Tauri 2 desktop agent (ClawSec Guard) with Rust backend (11 modules: file watcher, process monitor, network inspector, scanner, skill scanner, SQLite DB, cloud sync, rule updater, system tray, IPC commands), React frontend (5 pages, 5 components, zustand store), Anthropic zero-day detection rules (3 Semgrep rules), rule registry with YAML loading and REST API, cloud sync endpoints (findings + activity), desktop types in shared package, finding source/fingerprint columns, agent activity log + rule versions tables, 1219 tests
 - Phase 14 (Test Expansion): Done -- deep test coverage across all packages: desktop (+120 tests: all pages/components), web (+127 tests: hooks/components), API (+58 tests: sync service, queue connection, edge cases), backend (+107 tests: worker/payment/scanner/shared), 1632 tests
+- Phase 15 (Subscription Billing): Done -- converted from $0.01/LOC per-fix pricing to SaaS subscription tiers (Free/Pro/Enterprise). Stripe recurring subscriptions + USDC crypto option. Subscription DB schema, plan constants, subscription service + middleware + routes, webhook handling, CLI/desktop/web subscription gating, pricing page, billing management, 1749 tests

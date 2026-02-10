@@ -28,16 +28,16 @@ vi.mock("../sandbox/index.js", () => ({
 vi.mock("@clawsec/fixer", () => ({
   generatePatch: vi.fn(),
   verifyPatch: vi.fn(),
-  quoteFromDiff: vi.fn(),
+  countMeaningfulLoc: vi.fn(),
 }));
 
-const { generatePatch: genPatch, verifyPatch: verPatch, quoteFromDiff } =
+const { generatePatch: genPatch, verifyPatch: verPatch, countMeaningfulLoc } =
   await import("@clawsec/fixer");
 const {
   readSourceFile,
   generatePatch,
   verifyPatch,
-  calculatePrice,
+  countLoc,
 } = await import("./fix-activities.js");
 
 describe("readSourceFile", () => {
@@ -178,29 +178,26 @@ describe("verifyPatch", () => {
   });
 });
 
-describe("calculatePrice", () => {
+describe("countLoc", () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
-  it("delegates to @clawsec/fixer quoteFromDiff", async () => {
-    const mockQuote = { locCount: 10, priceCents: 10, currency: "usd" as const };
-    vi.mocked(quoteFromDiff).mockReturnValue(mockQuote);
+  it("delegates to @clawsec/fixer countMeaningfulLoc", async () => {
+    vi.mocked(countMeaningfulLoc).mockReturnValue(10);
 
-    const result = await calculatePrice("some diff");
+    const result = await countLoc("some diff");
 
-    expect(result).toEqual(mockQuote);
-    expect(quoteFromDiff).toHaveBeenCalledWith("some diff");
+    expect(result).toBe(10);
+    expect(countMeaningfulLoc).toHaveBeenCalledWith("some diff");
   });
 
   it("handles empty diff", async () => {
-    const mockQuote = { locCount: 0, priceCents: 0, currency: "usd" as const };
-    vi.mocked(quoteFromDiff).mockReturnValue(mockQuote);
+    vi.mocked(countMeaningfulLoc).mockReturnValue(0);
 
-    const result = await calculatePrice("");
+    const result = await countLoc("");
 
-    expect(result.locCount).toBe(0);
-    expect(result.priceCents).toBe(0);
+    expect(result).toBe(0);
   });
 });
 

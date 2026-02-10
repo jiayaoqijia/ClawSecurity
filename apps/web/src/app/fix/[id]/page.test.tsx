@@ -1,24 +1,30 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import FixPreviewPage from "./page";
 
-const mockCreateStripeCheckout = vi.fn();
+const mockUseSubscription = vi.fn();
 
 vi.mock("next/navigation", () => ({
   useParams: () => ({ id: "fix-test-id" }),
 }));
 
-vi.mock("@/lib/api", () => ({
-  createStripeCheckout: (...args: unknown[]) =>
-    mockCreateStripeCheckout(...args),
-  ApiError: class extends Error {
-    status: number;
-    constructor(message: string, status: number) {
-      super(message);
-      this.name = "ApiError";
-      this.status = status;
-    }
-  },
+vi.mock("next/link", () => ({
+  default: ({
+    children,
+    href,
+    ...props
+  }: {
+    children: React.ReactNode;
+    href: string;
+  }) => (
+    <a href={href} {...props}>
+      {children}
+    </a>
+  ),
+}));
+
+vi.mock("@/lib/hooks/use-subscription", () => ({
+  useSubscription: (...args: unknown[]) => mockUseSubscription(...args),
 }));
 
 vi.mock("@/lib/mock-data", () => ({
@@ -79,6 +85,8 @@ vi.mock("@/components/ui/button", () => ({
     onClick?: () => void;
     className?: string;
     size?: string;
+    variant?: string;
+    asChild?: boolean;
   }) => (
     <button disabled={disabled} onClick={onClick} {...props}>
       {children}
@@ -99,10 +107,6 @@ vi.mock("@/components/ui/badge", () => ({
       {children}
     </span>
   ),
-}));
-
-vi.mock("@/components/ui/separator", () => ({
-  Separator: () => <hr />,
 }));
 
 vi.mock("@/components/ui/skeleton", () => ({
@@ -131,26 +135,11 @@ vi.mock("@/components/diff-viewer", () => ({
   ),
 }));
 
-vi.mock("@/components/usdc-payment", () => ({
-  UsdcPayment: ({
-    amount,
-    onSuccess,
-  }: {
-    fixId: string;
-    amount: number;
-    onSuccess: () => void;
-  }) => (
-    <button data-testid="usdc-payment" onClick={onSuccess}>
-      Pay ${amount.toFixed(2)} USDC
-    </button>
-  ),
-}));
-
 vi.mock("lucide-react", () => ({
-  CreditCard: () => <span data-testid="icon-credit-card" />,
   FileCode: () => <span data-testid="icon-file" />,
-  DollarSign: () => <span data-testid="icon-dollar" />,
-  Loader2: () => <span data-testid="icon-loader" />,
+  Download: () => <span data-testid="icon-download" />,
+  Lock: () => <span data-testid="icon-lock" />,
+  ArrowUpRight: () => <span data-testid="icon-arrow" />,
 }));
 
 describe("FixPreviewPage", () => {
@@ -159,6 +148,13 @@ describe("FixPreviewPage", () => {
   });
 
   it("renders fix preview heading", () => {
+    mockUseSubscription.mockReturnValue({
+      subscription: { tier: "free" },
+      usage: null,
+      isLoading: false,
+      isFreeTier: true,
+      canAccessFixes: false,
+    });
     render(<FixPreviewPage />);
     expect(
       screen.getAllByText("Fix Preview").length,
@@ -166,76 +162,104 @@ describe("FixPreviewPage", () => {
   });
 
   it("renders finding details card", () => {
+    mockUseSubscription.mockReturnValue({
+      subscription: { tier: "free" },
+      usage: null,
+      isLoading: false,
+      isFreeTier: true,
+      canAccessFixes: false,
+    });
     render(<FixPreviewPage />);
     expect(
       screen.getAllByText("SQL Injection in user query").length,
     ).toBeGreaterThanOrEqual(1);
+  });
+
+  it("shows upgrade CTA for free tier", () => {
+    mockUseSubscription.mockReturnValue({
+      subscription: { tier: "free" },
+      usage: null,
+      isLoading: false,
+      isFreeTier: true,
+      canAccessFixes: false,
+    });
+    render(<FixPreviewPage />);
     expect(
-      screen.getAllByTestId("severity-badge").length,
+      screen.getAllByText("Upgrade to Pro to unlock fixes").length,
+    ).toBeGreaterThanOrEqual(1);
+  });
+
+  it("shows redacted diff for free tier", () => {
+    mockUseSubscription.mockReturnValue({
+      subscription: { tier: "free" },
+      usage: null,
+      isLoading: false,
+      isFreeTier: true,
+      canAccessFixes: false,
+    });
+    render(<FixPreviewPage />);
+    expect(screen.getAllByTestId("icon-lock").length).toBeGreaterThanOrEqual(1);
+  });
+
+  it("shows download button and usage for pro tier", () => {
+    mockUseSubscription.mockReturnValue({
+      subscription: { tier: "pro" },
+      usage: { fixesUsedThisMonth: 2, fixesRemaining: 3, scansThisMonth: 5, periodEnd: "2026-03-01" },
+      isLoading: false,
+      isFreeTier: false,
+      canAccessFixes: true,
+    });
+    render(<FixPreviewPage />);
+    expect(
+      screen.getAllByText("Download Patch").length,
+    ).toBeGreaterThanOrEqual(1);
+    expect(
+      screen.getAllByText("2/5 fixes used").length,
+    ).toBeGreaterThanOrEqual(1);
+  });
+
+  it("shows limit reached message for pro with exhausted fixes", () => {
+    mockUseSubscription.mockReturnValue({
+      subscription: { tier: "pro" },
+      usage: { fixesUsedThisMonth: 5, fixesRemaining: 0, scansThisMonth: 10, periodEnd: "2026-03-01" },
+      isLoading: false,
+      isFreeTier: false,
+      canAccessFixes: false,
+    });
+    render(<FixPreviewPage />);
+    expect(
+      screen.getAllByText(/Fix limit reached/).length,
+    ).toBeGreaterThanOrEqual(1);
+    expect(
+      screen.getAllByText(/Upgrade to Enterprise/).length,
+    ).toBeGreaterThanOrEqual(1);
+  });
+
+  it("shows download button for enterprise tier", () => {
+    mockUseSubscription.mockReturnValue({
+      subscription: { tier: "enterprise" },
+      usage: { fixesUsedThisMonth: 50, fixesRemaining: -1, scansThisMonth: 100, periodEnd: "2026-03-01" },
+      isLoading: false,
+      isFreeTier: false,
+      canAccessFixes: true,
+    });
+    render(<FixPreviewPage />);
+    expect(
+      screen.getAllByText("Download Patch").length,
     ).toBeGreaterThanOrEqual(1);
   });
 
   it("renders diff viewer component", () => {
+    mockUseSubscription.mockReturnValue({
+      subscription: { tier: "pro" },
+      usage: { fixesUsedThisMonth: 0, fixesRemaining: 5, scansThisMonth: 0, periodEnd: "2026-03-01" },
+      isLoading: false,
+      isFreeTier: false,
+      canAccessFixes: true,
+    });
     render(<FixPreviewPage />);
     expect(
       screen.getAllByTestId("diff-viewer").length,
     ).toBeGreaterThanOrEqual(1);
-  });
-
-  it("renders price quote with LOC count and total", () => {
-    render(<FixPreviewPage />);
-    expect(screen.getAllByText("8 LOC").length).toBeGreaterThanOrEqual(1);
-    expect(
-      screen.getAllByText("$0.01/LOC").length,
-    ).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText("$0.08").length).toBeGreaterThanOrEqual(1);
-  });
-
-  it("renders stripe and USDC payment options", () => {
-    render(<FixPreviewPage />);
-    expect(
-      screen.getAllByText("Pay with Stripe").length,
-    ).toBeGreaterThanOrEqual(1);
-    expect(
-      screen.getAllByTestId("usdc-payment").length,
-    ).toBeGreaterThanOrEqual(1);
-  });
-
-  it("shows success message after USDC payment", () => {
-    render(<FixPreviewPage />);
-    const usdcBtns = screen.getAllByTestId("usdc-payment");
-    fireEvent.click(usdcBtns[0]!);
-    expect(
-      screen.getAllByText("Payment successful! Your fix patch is ready.")
-        .length,
-    ).toBeGreaterThanOrEqual(1);
-  });
-
-  it("calls createStripeCheckout on stripe button click", async () => {
-    mockCreateStripeCheckout.mockResolvedValue({
-      url: "https://checkout.stripe.com/test",
-    });
-
-    // Mock window.location
-    const originalLocation = window.location;
-    Object.defineProperty(window, "location", {
-      writable: true,
-      value: { ...originalLocation, href: "" },
-    });
-
-    render(<FixPreviewPage />);
-    const stripeBtns = screen.getAllByText("Pay with Stripe");
-    const btn = stripeBtns[0]!.closest("button")!;
-    fireEvent.click(btn);
-
-    await waitFor(() => {
-      expect(mockCreateStripeCheckout).toHaveBeenCalledWith("fix-test-id", 8);
-    });
-
-    // Restore
-    Object.defineProperty(window, "location", {
-      writable: true,
-      value: originalLocation,
-    });
   });
 });

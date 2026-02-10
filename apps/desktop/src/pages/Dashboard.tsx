@@ -14,6 +14,8 @@ export function Dashboard() {
   const findings = useAppStore((s) => s.findings);
   const syncStatus = useAppStore((s) => s.syncStatus);
   const activity = useAppStore((s) => s.activity);
+  const subscription = useAppStore((s) => s.subscription);
+  const usage = useAppStore((s) => s.usage);
   const score = computeScore(stats);
 
   const recentFindings = findings.filter((f) => !f.dismissed).slice(0, 5);
@@ -21,7 +23,31 @@ export function Dashboard() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-xl font-semibold text-zinc-100">Dashboard</h1>
+      <div className="flex items-center gap-3">
+        <h1 className="text-xl font-semibold text-zinc-100">Dashboard</h1>
+        {subscription && (
+          <span
+            className={`rounded-full px-2 py-0.5 text-xs font-semibold uppercase ${
+              subscription.tier === "enterprise"
+                ? "bg-purple-700 text-purple-100"
+                : subscription.tier === "pro"
+                  ? "bg-emerald-700 text-emerald-100"
+                  : "bg-zinc-600 text-zinc-200"
+            }`}
+          >
+            {subscription.tier}
+          </span>
+        )}
+        {usage && subscription && (
+          <span className="text-xs text-zinc-400">
+            {subscription.tier === "enterprise"
+              ? "Unlimited fixes"
+              : subscription.tier === "pro"
+                ? `${usage.fixesUsedThisMonth}/${usage.fixesUsedThisMonth + usage.fixesRemaining} fixes`
+                : null}
+          </span>
+        )}
+      </div>
 
       {/* Top row: score + summary cards */}
       <div className="grid grid-cols-4 gap-4">

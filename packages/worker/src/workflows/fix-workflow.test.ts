@@ -7,7 +7,7 @@ vi.mock("@temporalio/workflow", () => ({
     readSourceFile: vi.fn(),
     generatePatch: vi.fn(),
     verifyPatch: vi.fn(),
-    calculatePrice: vi.fn(),
+    countLoc: vi.fn(),
   })),
   defineQuery: vi.fn().mockReturnValue("getFixProgress"),
   setHandler: mockSetHandler,
@@ -19,7 +19,7 @@ const activities = vi.mocked(proxyActivities)({} as never) as unknown as {
   readSourceFile: ReturnType<typeof vi.fn>;
   generatePatch: ReturnType<typeof vi.fn>;
   verifyPatch: ReturnType<typeof vi.fn>;
-  calculatePrice: ReturnType<typeof vi.fn>;
+  countLoc: ReturnType<typeof vi.fn>;
 };
 
 // Re-mock proxyActivities to return our controlled activities
@@ -61,11 +61,7 @@ describe("fixWorkflow", () => {
       details: "Verified",
     });
 
-    activities.calculatePrice.mockResolvedValue({
-      locCount: 5,
-      priceCents: 5,
-      currency: "usd",
-    });
+    activities.countLoc.mockResolvedValue(5);
   });
 
   it("completes successfully with all steps", async () => {
@@ -79,7 +75,6 @@ describe("fixWorkflow", () => {
     expect(result.status).toBe("completed");
     expect(result.patch).toContain("--- a/f.ts");
     expect(result.locCount).toBe(5);
-    expect(result.priceCents).toBe(5);
   });
 
   it("passes finding data to readSourceFile", async () => {
@@ -168,8 +163,8 @@ describe("fixWorkflow", () => {
     expect(result.status).toBe("failed");
   });
 
-  it("returns failed when calculatePrice throws", async () => {
-    activities.calculatePrice.mockRejectedValue(new Error("Price calc error"));
+  it("returns failed when countLoc throws", async () => {
+    activities.countLoc.mockRejectedValue(new Error("LOC count error"));
 
     const result = await fixWorkflow({
       fixId: "fix-007",

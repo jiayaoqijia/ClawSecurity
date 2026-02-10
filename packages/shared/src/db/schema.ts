@@ -81,6 +81,28 @@ export const users = pgTable("users", {
   apiKey: text("api_key"),
   githubId: text("github_id").unique(),
   avatarUrl: text("avatar_url"),
+  stripeCustomerId: text("stripe_customer_id").unique(),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const subscriptions = pgTable("subscriptions", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: uuid("user_id")
+    .notNull()
+    .references(() => users.id)
+    .unique(),
+  tier: text("tier").notNull().default("free"),
+  status: text("status").notNull().default("active"),
+  paymentMethod: text("payment_method"),
+  stripeSubscriptionId: text("stripe_subscription_id").unique(),
+  stripeCustomerId: text("stripe_customer_id"),
+  cryptoWalletAddress: text("crypto_wallet_address"),
+  currentPeriodStart: timestamp("current_period_start").notNull().defaultNow(),
+  currentPeriodEnd: timestamp("current_period_end").notNull().defaultNow(),
+  cancelAtPeriodEnd: boolean("cancel_at_period_end").notNull().default(false),
+  fixesUsedThisMonth: integer("fixes_used_this_month").notNull().default(0),
+  usageResetAt: timestamp("usage_reset_at").notNull().defaultNow(),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });

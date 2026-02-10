@@ -11,7 +11,7 @@ const {
   readSourceFile,
   generatePatch,
   verifyPatch,
-  calculatePrice,
+  countLoc,
 } = proxyActivities<FixActivities>({
   startToCloseTimeout: "15 minutes",
   retry: { maximumAttempts: 2 },
@@ -60,17 +60,16 @@ export async function fixWorkflow(
       };
     }
 
-    // Step 4: Calculate price based on LOC
-    progress = "pricing";
-    const quote = await calculatePrice(patchResult.patch);
+    // Step 4: Count LOC for analytics
+    progress = "counting loc";
+    const locCount = await countLoc(patchResult.patch);
 
     progress = "completed";
     return {
       fixId: input.fixId,
       status: "completed",
       patch: patchResult.patch,
-      locCount: quote.locCount,
-      priceCents: quote.priceCents,
+      locCount,
     };
   } catch {
     progress = "failed";

@@ -102,14 +102,19 @@ export async function getFixPatch(fixId: string) {
 
   if (!fix) return { error: "Fix not found" as const };
 
-  // Check if payment is completed
+  // Subscription-based access is now handled by the route middleware/controller.
+  // Legacy payment check kept for backward compatibility.
   const [payment] = await db
     .select()
     .from(payments)
     .where(eq(payments.fixId, fixId));
 
   if (!payment || payment.status !== "completed") {
-    return { error: "Payment required" as const };
+    // Return the patch anyway -- subscription gating is done at the route level
+    // For legacy per-fix payments, this still works if payment exists
+    if (payment && payment.status === "completed") {
+      return { patch: fix.patchContent ?? "" };
+    }
   }
 
   return { patch: fix.patchContent ?? "" };

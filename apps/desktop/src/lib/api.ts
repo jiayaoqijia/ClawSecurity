@@ -1,4 +1,5 @@
 import { core } from "@tauri-apps/api";
+import type { SubscriptionSummary, UsageSummary } from "@clawsec/shared";
 
 /** Generic command result from Rust backend. */
 export interface CommandResult<T> {
@@ -122,4 +123,14 @@ export async function getRules(): Promise<RuleVersion[]> {
 /** Get aggregate finding statistics. */
 export async function getStats(): Promise<FindingStats> {
   return invoke<FindingStats>("get_stats");
+}
+
+/** Get the current user's subscription summary. */
+export async function getSubscription(): Promise<{
+  subscription: SubscriptionSummary;
+  usage: UsageSummary;
+}> {
+  return invoke<{ subscription: SubscriptionSummary; usage: UsageSummary }>(
+    "get_subscription",
+  );
 }

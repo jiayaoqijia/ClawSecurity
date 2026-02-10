@@ -6,6 +6,7 @@ export {
   payments,
   workers,
   users,
+  subscriptions,
   apiKeys,
   auditLogs,
   githubIntegrations,

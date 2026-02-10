@@ -1,4 +1,5 @@
 import { eq, sql, and, gte } from "drizzle-orm";
+import type { SubscriptionSummary } from "@clawsec/shared";
 import { db } from "../db/index.js";
 import { payments, fixes } from "../db/schema.js";
 
@@ -7,6 +8,7 @@ export interface BillingStats {
   totalLoc: number;
   paymentCount: number;
   averageRate: number;
+  subscription?: SubscriptionSummary;
 }
 
 export interface BillingHistoryItem {
@@ -23,7 +25,9 @@ export interface BillingHistoryOpts {
   method?: string;
 }
 
-export async function getBillingStats(): Promise<BillingStats> {
+export async function getBillingStats(
+  subscription?: SubscriptionSummary,
+): Promise<BillingStats> {
   const [row] = await db
     .select({
       totalCents: sql<number>`coalesce(sum(${payments.amountCents}), 0)::int`,
@@ -39,7 +43,7 @@ export async function getBillingStats(): Promise<BillingStats> {
   const paymentCount = row?.paymentCount ?? 0;
   const averageRate = totalLoc > 0 ? totalSpent / totalLoc : 0.01;
 
-  return { totalSpent, totalLoc, paymentCount, averageRate };
+  return { totalSpent, totalLoc, paymentCount, averageRate, subscription };
 }
 
 export async function getBillingHistory(

@@ -247,7 +247,6 @@ describe("client - getFixWorkflowStatus", () => {
       status: "completed",
       patch: "--- a/file.ts\n+++ b/file.ts",
       locCount: 10,
-      priceCents: 10,
     };
 
     mockGetHandle.mockReturnValue({

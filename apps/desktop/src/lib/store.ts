@@ -5,6 +5,7 @@ import type {
   RuleVersion,
   FindingStats,
 } from "./api";
+import type { SubscriptionSummary, UsageSummary } from "@clawsec/shared";
 
 /** Available pages in the desktop app. */
 export type Page = "dashboard" | "findings" | "activity" | "settings" | "rules";
@@ -69,6 +70,12 @@ export interface AppState {
   // Sync
   syncStatus: SyncStatus;
   setSyncStatus: (status: Partial<SyncStatus>) => void;
+
+  // Subscription
+  subscription: SubscriptionSummary | null;
+  setSubscription: (sub: SubscriptionSummary | null) => void;
+  usage: UsageSummary | null;
+  setUsage: (usage: UsageSummary | null) => void;
 
   // Scanning
   isScanning: boolean;
@@ -141,6 +148,12 @@ export const useAppStore = create<AppState>((set) => ({
     set((state) => ({
       syncStatus: { ...state.syncStatus, ...updates },
     })),
+
+  // Subscription
+  subscription: null,
+  setSubscription: (subscription) => set({ subscription }),
+  usage: null,
+  setUsage: (usage) => set({ usage }),
 
   // Scanning
   isScanning: false,

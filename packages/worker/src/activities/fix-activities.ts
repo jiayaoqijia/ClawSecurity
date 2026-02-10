@@ -2,9 +2,9 @@ import { dirname } from "node:path";
 import {
   generatePatch as genPatch,
   verifyPatch as verPatch,
-  quoteFromDiff,
+  countMeaningfulLoc,
 } from "@clawsec/fixer";
-import type { PatchResult, VerifyResult, PriceQuote } from "@clawsec/fixer";
+import type { PatchResult, VerifyResult } from "@clawsec/fixer";
 import type { Finding } from "@clawsec/shared";
 import type { FixWorkflowInput } from "../types.js";
 import { createSandboxProvider } from "../sandbox/index.js";
@@ -41,7 +41,7 @@ export interface FixActivities {
     finding: Finding,
     jobId?: string,
   ): Promise<VerifyResult>;
-  calculatePrice(patch: string): Promise<PriceQuote>;
+  countLoc(patch: string): Promise<number>;
 }
 
 /**
@@ -133,9 +133,9 @@ export async function verifyPatch(
   return result;
 }
 
-/** Price a patch based on meaningful lines of code changed. */
-export async function calculatePrice(patch: string): Promise<PriceQuote> {
-  const quote = await quoteFromDiff(patch);
+/** Count meaningful lines of code changed in a patch. */
+export async function countLoc(patch: string): Promise<number> {
+  const count = countMeaningfulLoc(patch);
   decrementLoad();
-  return quote;
+  return count;
 }

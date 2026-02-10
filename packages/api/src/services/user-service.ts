@@ -3,6 +3,7 @@ import { hash, compare } from "bcryptjs";
 import { randomBytes } from "node:crypto";
 import { db } from "../db/index.js";
 import { users, apiKeys } from "../db/schema.js";
+import { createFreeSubscription } from "./subscription-service.js";
 
 const BCRYPT_ROUNDS = 10;
 
@@ -51,6 +52,12 @@ export async function createUser(input: CreateUserInput): Promise<UserRecord> {
     .returning();
 
   if (!user) throw new Error("Failed to create user");
+
+  // Create a free subscription for every new user
+  await createFreeSubscription(user.id).catch(() => {
+    // Non-fatal: subscription creation failure should not block registration
+  });
+
   return toUserRecord(user);
 }
 
@@ -189,6 +196,12 @@ export async function createGitHubUser(input: CreateGitHubUserInput): Promise<Us
     .returning();
 
   if (!user) throw new Error("Failed to create GitHub user");
+
+  // Create a free subscription for every new user
+  await createFreeSubscription(user.id).catch(() => {
+    // Non-fatal: subscription creation failure should not block registration
+  });
+
   return toUserRecord(user);
 }
 

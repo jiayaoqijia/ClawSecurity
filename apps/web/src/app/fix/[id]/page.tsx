@@ -1,17 +1,15 @@
 "use client";
 
-import { useState } from "react";
+import Link from "next/link";
 import { useParams } from "next/navigation";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SeverityBadge } from "@/components/severity-badge";
 import { DiffViewer } from "@/components/diff-viewer";
-import { UsdcPayment } from "@/components/usdc-payment";
-import { CreditCard, FileCode, DollarSign, Loader2 } from "lucide-react";
-import { createStripeCheckout, ApiError } from "@/lib/api";
+import { FileCode, Download, Lock, ArrowUpRight } from "lucide-react";
+import { useSubscription } from "@/lib/hooks/use-subscription";
 import { mockFix, mockFindings } from "@/lib/mock-data";
 
 function FixSkeleton() {
@@ -44,30 +42,17 @@ function FixSkeleton() {
 
 export default function FixPreviewPage() {
   const params = useParams<{ id: string }>();
-  const [isPaying, setIsPaying] = useState<"stripe" | "crypto" | null>(null);
-  const [payError, setPayError] = useState<string | null>(null);
-  const [paid, setPaid] = useState(false);
+  const { subscription, usage, isLoading: subLoading, isFreeTier, canAccessFixes } = useSubscription();
 
-  // Use mock data with fallback; will be replaced with useFix hook when API supports listing fixes
   const fix = mockFix;
   const finding = mockFindings.find((f) => f.id === fix.findingId);
 
-  async function handleStripeCheckout() {
-    setPayError(null);
-    setIsPaying("stripe");
-    try {
-      const priceCents = Math.round(fix.price * 100);
-      const { url } = await createStripeCheckout(params.id, priceCents);
-      window.location.href = url;
-    } catch (err) {
-      const message =
-        err instanceof ApiError
-          ? err.message
-          : "Payment failed. Please try again.";
-      setPayError(message);
-      setIsPaying(null);
-    }
-  }
+  const tier = subscription?.tier ?? "free";
+  const isEnterprise = tier === "enterprise";
+  const isPro = tier === "pro";
+  const fixesUsed = usage?.fixesUsedThisMonth ?? 0;
+  const fixesLimit = isPro ? 5 : 0;
+  const limitReached = isPro && usage !== null && usage.fixesRemaining <= 0;
 
   if (!fix) {
     return <FixSkeleton />;
@@ -110,81 +95,87 @@ export default function FixPreviewPage() {
           <CardTitle>Code Diff</CardTitle>
         </CardHeader>
         <CardContent>
-          <DiffViewer
-            oldCode={fix.oldCode}
-            newCode={fix.newCode}
-            fileName={finding?.file ?? "unknown"}
-          />
+          {isFreeTier ? (
+            <div className="space-y-4">
+              <div className="rounded-lg border border-dashed border-muted-foreground/25 bg-muted/50 p-8 text-center">
+                <Lock className="mx-auto h-8 w-8 text-muted-foreground" />
+                <p className="mt-3 text-sm font-medium">
+                  Diff preview is available for Pro and Enterprise subscribers
+                </p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Upgrade to unlock automated fix patches for your vulnerabilities
+                </p>
+              </div>
+              <DiffViewer
+                oldCode={fix.oldCode}
+                newCode={fix.oldCode}
+                fileName={finding?.file ?? "unknown"}
+              />
+            </div>
+          ) : (
+            <DiffViewer
+              oldCode={fix.oldCode}
+              newCode={fix.newCode}
+              fileName={finding?.file ?? "unknown"}
+            />
+          )}
         </CardContent>
       </Card>
 
       <Card>
         <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <DollarSign className="h-5 w-5" />
-            Price Quote
-          </CardTitle>
+          <CardTitle>Access Fix Patch</CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="space-y-3">
-            <div className="flex items-center justify-between text-sm">
-              <span className="text-muted-foreground">Lines of code</span>
-              <span className="font-mono">{fix.locCount} LOC</span>
+          {isFreeTier && (
+            <div className="space-y-4">
+              <p className="text-sm text-muted-foreground">
+                Upgrade to Pro to unlock automated fix patches for your
+                vulnerabilities.
+              </p>
+              <Button asChild>
+                <Link href="/pricing">
+                  <ArrowUpRight className="mr-2 h-4 w-4" />
+                  Upgrade to Pro to unlock fixes
+                </Link>
+              </Button>
             </div>
-            <div className="flex items-center justify-between text-sm">
-              <span className="text-muted-foreground">Rate</span>
-              <span className="font-mono">$0.01/LOC</span>
-            </div>
-            <Separator />
-            <div className="flex items-center justify-between font-semibold">
-              <span>Total</span>
-              <span className="font-mono text-lg">
-                ${fix.price.toFixed(2)}
-              </span>
-            </div>
-          </div>
-
-          {payError && (
-            <p className="mt-3 text-sm text-destructive">{payError}</p>
           )}
 
-          {paid ? (
-            <div className="mt-6 rounded-lg border border-green-600/50 bg-green-950/20 p-4 text-center text-sm text-green-400">
-              Payment successful! Your fix patch is ready.
-            </div>
-          ) : (
-            <div className="mt-6 space-y-4">
-              <Button
-                className="w-full"
-                size="lg"
-                disabled={isPaying !== null}
-                onClick={handleStripeCheckout}
-              >
-                {isPaying === "stripe" ? (
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                ) : (
-                  <CreditCard className="mr-2 h-4 w-4" />
-                )}
-                Pay with Stripe
-              </Button>
-
-              <div className="relative">
-                <div className="absolute inset-0 flex items-center">
-                  <Separator />
-                </div>
-                <div className="relative flex justify-center text-xs uppercase">
-                  <span className="bg-card px-2 text-muted-foreground">
-                    or pay with crypto
-                  </span>
-                </div>
+          {isPro && !limitReached && (
+            <div className="space-y-4">
+              <div className="flex items-center justify-between text-sm">
+                <span className="text-muted-foreground">
+                  Usage this month
+                </span>
+                <span className="font-mono">{fixesUsed}/{fixesLimit} fixes used</span>
               </div>
-
-              <UsdcPayment
-                fixId={params.id}
-                amount={fix.price}
-                onSuccess={() => setPaid(true)}
-              />
+              <Button className="w-full" size="lg">
+                <Download className="mr-2 h-4 w-4" />
+                Download Patch
+              </Button>
             </div>
+          )}
+
+          {isPro && limitReached && (
+            <div className="space-y-4">
+              <div className="rounded-lg border border-yellow-600/50 bg-yellow-950/20 p-4 text-center text-sm text-yellow-400">
+                Fix limit reached ({fixesUsed}/{fixesLimit} used this month).
+              </div>
+              <Button asChild variant="outline">
+                <Link href="/pricing">
+                  <ArrowUpRight className="mr-2 h-4 w-4" />
+                  Upgrade to Enterprise for unlimited fixes
+                </Link>
+              </Button>
+            </div>
+          )}
+
+          {isEnterprise && (
+            <Button className="w-full" size="lg">
+              <Download className="mr-2 h-4 w-4" />
+              Download Patch
+            </Button>
           )}
         </CardContent>
       </Card>

@@ -4,6 +4,12 @@ import { createCheckoutSession } from "@clawsec/payment";
 import { getFixPreview, purchaseFix, getFixPatch } from "../services/fix-service.js";
 import { logAuditAction } from "../services/audit-service.js";
 import { createChildLogger } from "../observability/logger.js";
+import {
+  getSubscriptionSummary,
+  getUsageSummary,
+  canAccessFixes,
+  incrementFixUsage,
+} from "../services/subscription-service.js";
 
 const log = createChildLogger("fix");
 
@@ -32,6 +38,7 @@ fix.post("/preview", async (c) => {
   return c.json(result);
 });
 
+/** @deprecated Use subscription-based access instead */
 fix.post("/purchase", async (c) => {
   const body = await c.req.json<Partial<FixPurchaseRequest> & { fixId?: string }>();
   if (!body.fixId || typeof body.fixId !== "string") {
@@ -58,6 +65,7 @@ fix.post("/purchase", async (c) => {
   return c.json(result);
 });
 
+/** @deprecated Use subscription-based access instead */
 fix.post("/checkout", async (c) => {
   const body = await c.req.json<{ fixId?: string; priceCents?: number }>();
   if (!body.fixId || typeof body.fixId !== "string") {
@@ -90,6 +98,20 @@ fix.post("/checkout", async (c) => {
 
 fix.get("/:id/patch", async (c) => {
   const id = c.req.param("id");
+  const user = c.get("user");
+
+  // Check subscription access
+  if (user) {
+    const summary = await getSubscriptionSummary(user.id);
+    const usage = await getUsageSummary(user.id);
+    if (!canAccessFixes({ ...summary, fixesUsedThisMonth: usage.fixesUsedThisMonth })) {
+      return c.json(
+        { error: "Subscription required", upgradeUrl: "/pricing", status: 403 },
+        403,
+      );
+    }
+  }
+
   const result = await getFixPatch(id);
 
   if ("error" in result) {
@@ -97,6 +119,11 @@ fix.get("/:id/patch", async (c) => {
       return c.json({ error: result.error, status: 404 }, 404);
     }
     return c.json({ error: result.error, status: 402 }, 402);
+  }
+
+  // Increment usage on successful patch download
+  if (user) {
+    await incrementFixUsage(user.id);
   }
 
   logAuditAction({

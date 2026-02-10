@@ -8,13 +8,8 @@ export type { PatchResult } from "./patch/generator.js";
 export { verifyPatch } from "./verify/verifier.js";
 export type { VerifyResult } from "./verify/verifier.js";
 
-// LOC pricing
-export {
-  calculatePrice,
-  quoteFromDiff,
-  countMeaningfulLoc,
-} from "./pricing/loc-counter.js";
-export type { PriceQuote } from "./pricing/loc-counter.js";
+// LOC counting (for analytics)
+export { countMeaningfulLoc } from "./pricing/loc-counter.js";
 
 // Redacted preview
 export { redactPatch } from "./preview/redactor.js";

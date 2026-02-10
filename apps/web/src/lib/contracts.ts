@@ -43,6 +43,47 @@ export const erc20Abi = [
   },
 ] as const;
 
+/** ClawSubscription contract address on Base L2 (set after deployment) */
+export const SUBSCRIPTION_ADDRESS =
+  "0x0000000000000000000000000000000000000000" as const;
+
+/** ClawSubscription contract ABI */
+export const subscriptionAbi = [
+  {
+    type: "function",
+    name: "subscribe",
+    inputs: [
+      { name: "userId", type: "bytes32" },
+      { name: "amount", type: "uint256" },
+      { name: "months", type: "uint256" },
+    ],
+    outputs: [],
+    stateMutability: "nonpayable",
+  },
+  {
+    type: "function",
+    name: "subscriptions",
+    inputs: [{ name: "userId", type: "bytes32" }],
+    outputs: [
+      { name: "subscriber", type: "address" },
+      { name: "amount", type: "uint256" },
+      { name: "expiresAt", type: "uint256" },
+      { name: "active", type: "bool" },
+    ],
+    stateMutability: "view",
+  },
+  {
+    type: "event",
+    name: "Subscribed",
+    inputs: [
+      { name: "userId", type: "bytes32", indexed: true },
+      { name: "subscriber", type: "address", indexed: true },
+      { name: "amount", type: "uint256", indexed: false },
+      { name: "expiresAt", type: "uint256", indexed: false },
+    ],
+  },
+] as const;
+
 /** Escrow contract ABI */
 export const escrowAbi = [
   {

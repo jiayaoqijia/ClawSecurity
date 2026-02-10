@@ -4,6 +4,7 @@ import type { Finding } from "@clawsec/shared";
 // Mock dependencies
 vi.mock("@clawsec/shared", () => ({
   generateId: vi.fn().mockReturnValue("fix-test-001"),
+  countMeaningfulLoc: vi.fn().mockReturnValue(2),
 }));
 
 vi.mock("./patch/generator.js", () => ({
@@ -14,17 +15,13 @@ vi.mock("./verify/verifier.js", () => ({
   verifyPatch: vi.fn(),
 }));
 
-vi.mock("./pricing/loc-counter.js", () => ({
-  quoteFromDiff: vi.fn(),
-}));
-
 vi.mock("./preview/redactor.js", () => ({
   redactPatch: vi.fn(),
 }));
 
+const { countMeaningfulLoc } = await import("@clawsec/shared");
 const { generatePatch } = await import("./patch/generator.js");
 const { verifyPatch } = await import("./verify/verifier.js");
-const { quoteFromDiff } = await import("./pricing/loc-counter.js");
 const { redactPatch } = await import("./preview/redactor.js");
 const { createFix } = await import("./service.js");
 
@@ -62,11 +59,7 @@ describe("createFix", () => {
       rescanFindings: [],
     });
 
-    vi.mocked(quoteFromDiff).mockReturnValue({
-      locCount: 2,
-      priceCents: 2,
-      currency: "usd",
-    });
+    vi.mocked(countMeaningfulLoc).mockReturnValue(2);
 
     vi.mocked(redactPatch).mockReturnValue("@@@ REDACTED @@@");
   });
@@ -79,7 +72,6 @@ describe("createFix", () => {
     expect(result.patch).toContain("eval(x)");
     expect(result.redactedPatch).toBe("@@@ REDACTED @@@");
     expect(result.locCount).toBe(2);
-    expect(result.priceCents).toBe(2);
     expect(result.verified).toBe(false);
     expect(result.confidence).toBe("high");
 
@@ -136,18 +128,13 @@ describe("createFix", () => {
     expect(result.confidence).toBe("low");
   });
 
-  it("prices based on patch LOC", async () => {
-    vi.mocked(quoteFromDiff).mockReturnValue({
-      locCount: 50,
-      priceCents: 50,
-      currency: "usd",
-    });
+  it("counts LOC from patch for analytics", async () => {
+    vi.mocked(countMeaningfulLoc).mockReturnValue(50);
 
     const finding = makeFinding();
     const result = await createFix(finding, "code");
 
     expect(result.locCount).toBe(50);
-    expect(result.priceCents).toBe(50);
   });
 
   it("passes the patch through redactor for preview", async () => {

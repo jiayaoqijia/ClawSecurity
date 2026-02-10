@@ -3,6 +3,7 @@ import { eq } from "drizzle-orm";
 import { handleWebhook } from "@clawsec/payment";
 import { db } from "../db/index.js";
 import { payments } from "../db/schema.js";
+import { handleSubscriptionWebhook } from "../services/subscription-service.js";
 
 const webhooks = new Hono();
 
@@ -17,7 +18,13 @@ webhooks.post("/stripe", async (c) => {
   try {
     const result = handleWebhook(body, signature);
 
-    if (result.status === "completed" && result.fixId) {
+    // Handle subscription events
+    if (result.type === "subscription") {
+      await handleSubscriptionWebhook(result);
+    }
+
+    // Handle legacy per-fix payment events
+    if (result.type === "payment" && result.fixId) {
       await db
         .update(payments)
         .set({ status: "completed" })

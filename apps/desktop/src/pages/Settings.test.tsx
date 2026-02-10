@@ -172,4 +172,75 @@ describe("Settings", () => {
     expect(screen.getByText("Notify on critical findings")).toBeInTheDocument();
     expect(screen.getByText("Notify on high severity findings")).toBeInTheDocument();
   });
+
+  it("renders Subscription section", () => {
+    render(<Settings />);
+    expect(screen.getByText("Subscription")).toBeInTheDocument();
+  });
+
+  it("shows free tier badge by default", () => {
+    render(<Settings />);
+    expect(screen.getByText("free")).toBeInTheDocument();
+  });
+
+  it("shows Upgrade button for free tier", () => {
+    render(<Settings />);
+    expect(screen.getByText("Upgrade")).toBeInTheDocument();
+  });
+
+  it("shows pro tier badge when subscribed", () => {
+    useAppStore.setState({
+      subscription: {
+        tier: "pro",
+        status: "active",
+        currentPeriodEnd: "2025-02-01T00:00:00Z",
+        cancelAtPeriodEnd: false,
+        limits: {
+          scansPerMonth: -1,
+          fixesPerMonth: 5,
+          priorityQueue: true,
+          teamMembers: 0,
+          apiAccess: false,
+          dedicatedSupport: false,
+        },
+      },
+      usage: {
+        fixesUsedThisMonth: 3,
+        fixesRemaining: 2,
+        scansThisMonth: 10,
+        periodEnd: "2025-02-01T00:00:00Z",
+      },
+    });
+    render(<Settings />);
+    expect(screen.getByText("pro")).toBeInTheDocument();
+    expect(screen.getByText("3/5 fixes used this month")).toBeInTheDocument();
+  });
+
+  it("shows Unlimited for enterprise tier", () => {
+    useAppStore.setState({
+      subscription: {
+        tier: "enterprise",
+        status: "active",
+        currentPeriodEnd: "2025-02-01T00:00:00Z",
+        cancelAtPeriodEnd: false,
+        limits: {
+          scansPerMonth: -1,
+          fixesPerMonth: -1,
+          priorityQueue: true,
+          teamMembers: -1,
+          apiAccess: true,
+          dedicatedSupport: true,
+        },
+      },
+      usage: {
+        fixesUsedThisMonth: 10,
+        fixesRemaining: -1,
+        scansThisMonth: 50,
+        periodEnd: "2025-02-01T00:00:00Z",
+      },
+    });
+    render(<Settings />);
+    expect(screen.getByText("enterprise")).toBeInTheDocument();
+    expect(screen.getByText("Unlimited")).toBeInTheDocument();
+  });
 });

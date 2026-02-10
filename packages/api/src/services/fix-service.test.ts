@@ -272,7 +272,7 @@ describe("fix-service", () => {
       expect(result).toEqual({ error: "Fix not found" });
     });
 
-    it("returns error when payment not completed", async () => {
+    it("returns patch even when payment not completed (subscription gating at route level)", async () => {
       let selectCallCount = 0;
       vi.mocked(db.select).mockImplementation(() => {
         selectCallCount++;
@@ -294,10 +294,10 @@ describe("fix-service", () => {
 
       const result = await getFixPatch("fix-001");
 
-      expect(result).toEqual({ error: "Payment required" });
+      expect(result).toEqual({ patch: "some patch" });
     });
 
-    it("returns error when no payment exists", async () => {
+    it("returns patch even when no payment exists (subscription gating at route level)", async () => {
       let selectCallCount = 0;
       vi.mocked(db.select).mockImplementation(() => {
         selectCallCount++;
@@ -317,7 +317,7 @@ describe("fix-service", () => {
 
       const result = await getFixPatch("fix-001");
 
-      expect(result).toEqual({ error: "Payment required" });
+      expect(result).toEqual({ patch: "some patch" });
     });
 
     it("returns empty string when patchContent is null", async () => {

@@ -317,4 +317,91 @@ export function updateNotificationSettings(
   });
 }
 
+// --- Subscription endpoints ---
+
+export interface SubscriptionResponse {
+  id: string;
+  userId: string;
+  tier: string;
+  status: string;
+  paymentMethod: string | null;
+  stripeSubscriptionId: string | null;
+  stripeCustomerId: string | null;
+  cryptoWalletAddress: string | null;
+  currentPeriodStart: string;
+  currentPeriodEnd: string;
+  cancelAtPeriodEnd: boolean;
+  fixesUsedThisMonth: number;
+  usageResetAt: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface UsageSummaryResponse {
+  fixesUsedThisMonth: number;
+  fixesRemaining: number;
+  scansThisMonth: number;
+  periodEnd: string;
+}
+
+export interface SubscriptionWithUsage {
+  subscription: SubscriptionResponse;
+  usage: UsageSummaryResponse;
+}
+
+export interface PlanDefinitionResponse {
+  tier: string;
+  name: string;
+  priceMonthlyUsd: number;
+  features: string[];
+  limits: {
+    scansPerMonth: number;
+    fixesPerMonth: number;
+    priorityQueue: boolean;
+    teamMembers: number;
+    apiAccess: boolean;
+    dedicatedSupport: boolean;
+  };
+}
+
+export function getSubscription(): Promise<SubscriptionWithUsage> {
+  return apiFetch<SubscriptionWithUsage>("/api/v1/subscription");
+}
+
+export function getPlans(): Promise<PlanDefinitionResponse[]> {
+  return apiFetch<PlanDefinitionResponse[]>("/api/v1/plans");
+}
+
+export function createSubscriptionCheckout(
+  tier: string,
+): Promise<CheckoutSessionResponse> {
+  const successUrl = `${typeof window !== "undefined" ? window.location.origin : ""}/billing?success=true`;
+  const cancelUrl = `${typeof window !== "undefined" ? window.location.origin : ""}/pricing?canceled=true`;
+  return apiFetch<CheckoutSessionResponse>("/api/v1/subscription/checkout", {
+    method: "POST",
+    body: JSON.stringify({ tier, successUrl, cancelUrl }),
+  });
+}
+
+export function cancelSubscription(): Promise<{ ok: boolean }> {
+  return apiFetch<{ ok: boolean }>("/api/v1/subscription/cancel", {
+    method: "POST",
+  });
+}
+
+export function reactivateSubscription(): Promise<{ ok: boolean }> {
+  return apiFetch<{ ok: boolean }>("/api/v1/subscription/reactivate", {
+    method: "POST",
+  });
+}
+
+export function changeSubscription(
+  tier: string,
+): Promise<{ ok: boolean }> {
+  return apiFetch<{ ok: boolean }>("/api/v1/subscription/change", {
+    method: "POST",
+    body: JSON.stringify({ tier }),
+  });
+}
+
 export { API_BASE };

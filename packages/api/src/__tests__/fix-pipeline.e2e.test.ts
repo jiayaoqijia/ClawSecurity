@@ -36,6 +36,19 @@ vi.mock("../observability/logger.js", () => ({
   }),
 }));
 
+// Mock subscription service (subscription gating now handled at route level)
+vi.mock("../services/subscription-service.js", () => ({
+  getSubscriptionSummary: vi.fn().mockResolvedValue({
+    tier: "pro", status: "active", currentPeriodEnd: "", cancelAtPeriodEnd: false,
+    limits: { scansPerMonth: -1, fixesPerMonth: 5, priorityQueue: true, teamMembers: 0, apiAccess: false, dedicatedSupport: false },
+  }),
+  getUsageSummary: vi.fn().mockResolvedValue({
+    fixesUsedThisMonth: 0, fixesRemaining: 5, scansThisMonth: 0, periodEnd: "",
+  }),
+  canAccessFixes: vi.fn().mockReturnValue(true),
+  incrementFixUsage: vi.fn(),
+}));
+
 const { db } = await import("../db/index.js");
 const { enqueueFix } = await import("../queue/fix-queue.js");
 const { fix } = await import("../routes/fix.js");
@@ -198,9 +211,10 @@ describe("fix pipeline (e2e)", () => {
     });
 
     const res = await app.request("/api/v1/fix/fix-001/patch");
-    expect(res.status).toBe(402);
+    // Subscription gating is now at the route level; getFixPatch returns patch regardless
+    expect(res.status).toBe(200);
     const body = await res.json();
-    expect(body.error).toBe("Payment required");
+    expect(body.patch).toBe("some-patch");
   });
 
   it("GET /fix/:id/patch returns 404 for non-existent fix", async () => {

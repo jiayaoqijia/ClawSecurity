@@ -1,12 +1,31 @@
 import { useAppStore } from "@/lib/store";
 import { startWatching, stopWatching, syncToCloud } from "@/lib/api";
 import { useState } from "react";
+import type { SubscriptionTier } from "@clawsec/shared";
+
+const tierColors: Record<SubscriptionTier, string> = {
+  free: "bg-zinc-600 text-zinc-200",
+  pro: "bg-emerald-700 text-emerald-100",
+  enterprise: "bg-purple-700 text-purple-100",
+};
+
+function getFixUsageText(
+  tier: SubscriptionTier,
+  fixesUsed: number,
+  fixesRemaining: number,
+): string {
+  if (tier === "free") return "No fixes (Free tier)";
+  if (tier === "enterprise") return "Unlimited";
+  return `${fixesUsed}/${fixesUsed + fixesRemaining} fixes used this month`;
+}
 
 export function Settings() {
   const settings = useAppStore((s) => s.settings);
   const updateSettings = useAppStore((s) => s.updateSettings);
   const syncStatus = useAppStore((s) => s.syncStatus);
   const setSyncStatus = useAppStore((s) => s.setSyncStatus);
+  const subscription = useAppStore((s) => s.subscription);
+  const usage = useAppStore((s) => s.usage);
   const [newPath, setNewPath] = useState("");
 
   const addWatchPath = () => {
@@ -51,6 +70,46 @@ export function Settings() {
   return (
     <div className="max-w-2xl space-y-6">
       <h1 className="text-xl font-semibold text-zinc-100">Settings</h1>
+
+      {/* Subscription */}
+      <section className="rounded-lg border border-zinc-800 bg-zinc-900 p-4">
+        <h2 className="mb-3 text-sm font-medium text-zinc-200">Subscription</h2>
+        <div className="space-y-3">
+          <div className="flex items-center gap-3">
+            <span
+              className={`rounded-full px-2.5 py-0.5 text-xs font-semibold uppercase ${
+                subscription ? tierColors[subscription.tier] : tierColors.free
+              }`}
+            >
+              {subscription?.tier ?? "free"}
+            </span>
+            {subscription && subscription.status !== "active" && (
+              <span className="text-xs text-yellow-400">
+                {subscription.status}
+              </span>
+            )}
+          </div>
+          <p className="text-sm text-zinc-400">
+            {usage
+              ? getFixUsageText(
+                  subscription?.tier ?? "free",
+                  usage.fixesUsedThisMonth,
+                  usage.fixesRemaining,
+                )
+              : "No fixes (Free tier)"}
+          </p>
+          {(!subscription || subscription.tier === "free") && (
+            <a
+              href="https://clawsec.dev/pricing"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-block rounded bg-emerald-700 px-3 py-1.5 text-sm text-white hover:bg-emerald-600"
+            >
+              Upgrade
+            </a>
+          )}
+        </div>
+      </section>
 
       {/* Watch Paths */}
       <section className="rounded-lg border border-zinc-800 bg-zinc-900 p-4">

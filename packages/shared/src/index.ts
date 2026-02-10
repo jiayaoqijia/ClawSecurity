@@ -18,6 +18,12 @@ export * from "./types/payment.js";
 // Desktop agent types
 export * from "./types/desktop.js";
 
+// Subscription types
+export * from "./types/subscription.js";
+
+// Plan constants
+export { PLANS, getPlanByStripePriceId, getPlanLimits } from "./constants/plans.js";
+
 // Utilities
 export { generateId } from "./utils/id.js";
 export { countMeaningfulLoc } from "./utils/loc.js";

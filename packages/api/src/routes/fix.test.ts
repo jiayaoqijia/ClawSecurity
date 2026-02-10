@@ -28,6 +28,19 @@ vi.mock("../observability/logger.js", () => ({
   }),
 }));
 
+// Mock subscription service (subscription gating at route level)
+vi.mock("../services/subscription-service.js", () => ({
+  getSubscriptionSummary: vi.fn().mockResolvedValue({
+    tier: "pro", status: "active", currentPeriodEnd: "", cancelAtPeriodEnd: false,
+    limits: { scansPerMonth: -1, fixesPerMonth: 5, priorityQueue: true, teamMembers: 0, apiAccess: false, dedicatedSupport: false },
+  }),
+  getUsageSummary: vi.fn().mockResolvedValue({
+    fixesUsedThisMonth: 0, fixesRemaining: 5, scansThisMonth: 0, periodEnd: "",
+  }),
+  canAccessFixes: vi.fn().mockReturnValue(true),
+  incrementFixUsage: vi.fn(),
+}));
+
 const { getFixPreview, purchaseFix, getFixPatch } = await import(
   "../services/fix-service.js"
 );
@@ -230,18 +243,6 @@ describe("fix routes", () => {
       const body = await res.json();
       expect(body.patch).toBe("--- a/file.ts\n+++ b/file.ts\n@@ ...");
       expect(vi.mocked(getFixPatch)).toHaveBeenCalledWith("fix-001");
-    });
-
-    it("returns 402 when payment is incomplete", async () => {
-      vi.mocked(getFixPatch).mockResolvedValue({
-        error: "Payment required" as const,
-      });
-
-      const res = await app.request("/api/v1/fix/fix-001/patch");
-
-      expect(res.status).toBe(402);
-      const body = await res.json();
-      expect(body.error).toBe("Payment required");
     });
 
     it("returns 404 when fix not found", async () => {

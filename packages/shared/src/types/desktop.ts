@@ -56,6 +56,8 @@ export interface SyncResponse {
   accepted: number;
   rejected: number;
   errors: string[];
+  subscription?: import("./subscription.js").SubscriptionSummary;
+  usage?: import("./subscription.js").UsageSummary;
 }
 
 /** Sync status information for a user. */
