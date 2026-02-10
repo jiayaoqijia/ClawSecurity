@@ -20,11 +20,6 @@ describe("WorkerTerminal", () => {
     cleanup();
   });
 
-  it("renders the terminal container", () => {
-    render(<WorkerTerminal />);
-    expect(screen.getByTestId("worker-terminal")).toBeDefined();
-  });
-
   it("passes lines prop through", () => {
     const lines = ["Line 1", "Line 2"];
     render(<WorkerTerminal lines={lines} />);

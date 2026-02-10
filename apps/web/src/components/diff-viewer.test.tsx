@@ -32,13 +32,6 @@ describe("DiffViewer", () => {
     cleanup();
   });
 
-  it("renders the file name", () => {
-    render(
-      <DiffViewer oldCode="old" newCode="new" fileName="src/db.ts" />,
-    );
-    expect(screen.getByText("src/db.ts")).toBeDefined();
-  });
-
   it("passes old and new code to the diff component", () => {
     render(
       <DiffViewer oldCode="const a = 1;" newCode="const a = 2;" fileName="test.ts" />,

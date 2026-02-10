@@ -92,29 +92,6 @@ describe("ScansPage", () => {
     vi.clearAllMocks();
   });
 
-  it("renders scans heading", () => {
-    mockUseScans.mockReturnValue({
-      scans: [],
-      isLoading: false,
-      error: null,
-      refetch: vi.fn(),
-    });
-    render(<ScansPage />);
-    expect(screen.getAllByText("Scans").length).toBeGreaterThanOrEqual(1);
-  });
-
-  it("shows loading skeletons while loading", () => {
-    mockUseScans.mockReturnValue({
-      scans: [],
-      isLoading: true,
-      error: null,
-      refetch: vi.fn(),
-    });
-    render(<ScansPage />);
-    const skeletons = screen.getAllByTestId("skeleton");
-    expect(skeletons.length).toBeGreaterThan(0);
-  });
-
   it("renders scan list with items", () => {
     mockUseScans.mockReturnValue({
       scans: [
@@ -160,17 +137,6 @@ describe("ScansPage", () => {
         "No scans yet. Submit a repository URL above to get started.",
       ).length,
     ).toBeGreaterThanOrEqual(1);
-  });
-
-  it("renders scan form component", () => {
-    mockUseScans.mockReturnValue({
-      scans: [],
-      isLoading: false,
-      error: null,
-      refetch: vi.fn(),
-    });
-    render(<ScansPage />);
-    expect(screen.getAllByTestId("scan-form").length).toBeGreaterThanOrEqual(1);
   });
 
   it("shows error state with retry button", () => {

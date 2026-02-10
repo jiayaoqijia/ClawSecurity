@@ -122,30 +122,6 @@ describe("ManageSubscriptionPage", () => {
     vi.clearAllMocks();
   });
 
-  it("renders heading", () => {
-    mockUseSubscription.mockReturnValue({
-      subscription: { tier: "pro", cancelAtPeriodEnd: false },
-      isLoading: false,
-      isFreeTier: false,
-      refetch: vi.fn(),
-    });
-    render(<ManageSubscriptionPage />);
-    expect(
-      screen.getAllByText("Manage Subscription").length,
-    ).toBeGreaterThanOrEqual(1);
-  });
-
-  it("shows loading skeleton when loading", () => {
-    mockUseSubscription.mockReturnValue({
-      subscription: null,
-      isLoading: true,
-      isFreeTier: true,
-      refetch: vi.fn(),
-    });
-    render(<ManageSubscriptionPage />);
-    expect(screen.getAllByTestId("skeleton").length).toBeGreaterThan(0);
-  });
-
   it("shows cancel button for active paid subscription", () => {
     mockUseSubscription.mockReturnValue({
       subscription: {

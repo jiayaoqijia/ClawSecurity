@@ -5,7 +5,7 @@ import { ThemeProvider } from "@/components/theme-provider";
 import { Web3Provider } from "@/components/web3-provider";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Sidebar } from "@/components/sidebar";
-import { Shield } from "lucide-react";
+import Image from "next/image";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -22,6 +22,10 @@ export const metadata: Metadata = {
   title: "ClawSecurity",
   description:
     "Security scanning and remediation platform for AI agents and code",
+  icons: {
+    icon: "/favicon.ico",
+    apple: "/apple-icon.png",
+  },
 };
 
 export default function RootLayout({
@@ -58,7 +62,7 @@ gtag('config', 'G-MXEHZ0K2E5');`}
               <div className="flex flex-1 flex-col overflow-hidden">
                 <header className="flex h-14 items-center justify-between border-b border-border px-6">
                   <div className="flex items-center gap-2 md:hidden">
-                    <Shield className="h-5 w-5 text-primary" />
+                    <Image src="/logo.svg" alt="VCB" width={20} height={20} />
                     <span className="font-bold">ClawSecurity</span>
                   </div>
                   <div className="hidden md:block" />

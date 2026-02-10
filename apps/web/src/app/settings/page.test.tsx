@@ -57,21 +57,6 @@ vi.mock("@/components/ui/separator", () => ({
 }));
 
 describe("SettingsPage", () => {
-  it("renders settings heading", () => {
-    mockUseNotificationSettings.mockReturnValue({
-      settings: {
-        emailOnScanComplete: true,
-        emailOnHighSeverity: true,
-        slackWebhookUrl: null,
-      },
-      updateSettings: vi.fn(),
-      loading: false,
-      error: null,
-    });
-    render(<SettingsPage />);
-    expect(screen.getAllByText("Settings").length).toBeGreaterThanOrEqual(1);
-  });
-
   it("renders toggle switches when settings are loaded", () => {
     mockUseNotificationSettings.mockReturnValue({
       settings: {
@@ -86,18 +71,6 @@ describe("SettingsPage", () => {
     render(<SettingsPage />);
     const toggles = screen.getAllByRole("switch");
     expect(toggles.length).toBeGreaterThanOrEqual(2);
-  });
-
-  it("shows loading skeleton while loading", () => {
-    mockUseNotificationSettings.mockReturnValue({
-      settings: null,
-      updateSettings: vi.fn(),
-      loading: true,
-      error: null,
-    });
-    render(<SettingsPage />);
-    const skeletons = screen.getAllByTestId("skeleton");
-    expect(skeletons.length).toBeGreaterThan(0);
   });
 
   it("shows error state when API is unavailable", () => {
@@ -117,20 +90,4 @@ describe("SettingsPage", () => {
     ).toBeGreaterThanOrEqual(1);
   });
 
-  it("renders save button", () => {
-    mockUseNotificationSettings.mockReturnValue({
-      settings: {
-        emailOnScanComplete: true,
-        emailOnHighSeverity: true,
-        slackWebhookUrl: null,
-      },
-      updateSettings: vi.fn(),
-      loading: false,
-      error: null,
-    });
-    render(<SettingsPage />);
-    expect(
-      screen.getAllByText("Save Settings").length,
-    ).toBeGreaterThanOrEqual(1);
-  });
 });

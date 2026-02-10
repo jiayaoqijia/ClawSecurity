@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import Image from "next/image";
 import {
   LayoutDashboard,
   ScanSearch,
@@ -11,7 +12,6 @@ import {
   GitBranch,
   CalendarClock,
   Settings,
-  Shield,
   Tags,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -34,7 +34,7 @@ export function Sidebar() {
   return (
     <aside className="hidden w-64 shrink-0 border-r border-border bg-card md:block">
       <div className="flex h-14 items-center gap-2 border-b border-border px-6">
-        <Shield className="h-6 w-6 text-primary" />
+        <Image src="/logo.svg" alt="VCB" width={24} height={24} />
         <span className="text-lg font-bold tracking-tight">ClawSecurity</span>
       </div>
       <nav className="flex flex-col gap-1 p-4">

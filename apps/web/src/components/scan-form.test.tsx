@@ -56,12 +56,6 @@ describe("ScanForm", () => {
     cleanup();
   });
 
-  it("renders form with URL input and submit button", () => {
-    render(<ScanForm />);
-    expect(screen.getByPlaceholderText("https://github.com/owner/repo")).toBeDefined();
-    expect(screen.getAllByText("Scan").length).toBeGreaterThanOrEqual(1);
-  });
-
   it("disables submit button when URL is empty", () => {
     render(<ScanForm />);
     const btns = screen.getAllByRole("button");

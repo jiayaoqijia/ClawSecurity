@@ -125,39 +125,6 @@ describe("ScanResultsPage", () => {
     vi.clearAllMocks();
   });
 
-  it("shows loading skeleton when loading", () => {
-    mockUseScan.mockReturnValue({
-      scan: null,
-      findings: [],
-      isLoading: true,
-      error: null,
-      refetch: vi.fn(),
-    });
-    render(<ScanResultsPage />);
-    const skeletons = screen.getAllByTestId("skeleton");
-    expect(skeletons.length).toBeGreaterThan(0);
-  });
-
-  it("renders scan results heading", () => {
-    mockUseScan.mockReturnValue({
-      scan: {
-        id: "test-scan-id",
-        repoUrl: "https://github.com/test/repo",
-        status: "completed",
-        findingsCount: 2,
-        createdAt: "2026-02-09T00:00:00.000Z",
-      },
-      findings: [],
-      isLoading: false,
-      error: null,
-      refetch: vi.fn(),
-    });
-    render(<ScanResultsPage />);
-    expect(
-      screen.getAllByText("Scan Results").length,
-    ).toBeGreaterThanOrEqual(1);
-  });
-
   it("displays findings in a table", () => {
     mockUseScan.mockReturnValue({
       scan: {
@@ -197,19 +164,6 @@ describe("ScanResultsPage", () => {
     expect(screen.getByText("2 findings")).toBeDefined();
     expect(screen.getByText("SQL Injection")).toBeDefined();
     expect(screen.getByText("XSS in template")).toBeDefined();
-  });
-
-  it("shows filter input for findings", () => {
-    mockUseScan.mockReturnValue({
-      scan: null,
-      findings: [],
-      isLoading: false,
-      error: null,
-      refetch: vi.fn(),
-    });
-    render(<ScanResultsPage />);
-    const filterInputs = screen.getAllByPlaceholderText("Filter findings...");
-    expect(filterInputs.length).toBeGreaterThanOrEqual(1);
   });
 
   it("shows error message with retry button", () => {

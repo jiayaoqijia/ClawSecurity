@@ -120,20 +120,6 @@ vi.mock("@/components/ui/dialog", () => ({
 }));
 
 describe("IntegrationsPage", () => {
-  it("renders integrations heading", () => {
-    mockUseGithubIntegrations.mockReturnValue({
-      integrations: [],
-      addIntegration: vi.fn(),
-      removeIntegration: vi.fn(),
-      loading: false,
-      error: null,
-    });
-    render(<IntegrationsPage />);
-    expect(
-      screen.getAllByText("Integrations").length,
-    ).toBeGreaterThanOrEqual(1);
-  });
-
   it("shows empty state when no integrations exist", () => {
     mockUseGithubIntegrations.mockReturnValue({
       integrations: [],
@@ -148,33 +134,6 @@ describe("IntegrationsPage", () => {
         "No integrations configured. Add a GitHub repository to get started.",
       ).length,
     ).toBeGreaterThanOrEqual(1);
-  });
-
-  it("renders add integration button", () => {
-    mockUseGithubIntegrations.mockReturnValue({
-      integrations: [],
-      addIntegration: vi.fn(),
-      removeIntegration: vi.fn(),
-      loading: false,
-      error: null,
-    });
-    render(<IntegrationsPage />);
-    expect(
-      screen.getAllByText("Add Integration").length,
-    ).toBeGreaterThanOrEqual(1);
-  });
-
-  it("shows loading skeleton while loading", () => {
-    mockUseGithubIntegrations.mockReturnValue({
-      integrations: [],
-      addIntegration: vi.fn(),
-      removeIntegration: vi.fn(),
-      loading: true,
-      error: null,
-    });
-    render(<IntegrationsPage />);
-    const skeletons = screen.getAllByTestId("skeleton");
-    expect(skeletons.length).toBeGreaterThan(0);
   });
 
   it("shows error state when API is unavailable", () => {

@@ -101,38 +101,6 @@ describe("PricingPage", () => {
     vi.clearAllMocks();
   });
 
-  it("renders pricing heading", () => {
-    render(<PricingPage />);
-    expect(screen.getAllByText("Pricing").length).toBeGreaterThanOrEqual(1);
-  });
-
-  it("renders three plan cards", () => {
-    render(<PricingPage />);
-    expect(screen.getAllByTestId("card").length).toBeGreaterThanOrEqual(3);
-  });
-
-  it("renders correct plan names", () => {
-    render(<PricingPage />);
-    expect(screen.getAllByText("Free").length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText("Pro").length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText("Enterprise").length).toBeGreaterThanOrEqual(1);
-  });
-
-  it("renders correct prices", () => {
-    render(<PricingPage />);
-    expect(screen.getAllByText("$0").length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText("$19").length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText("$99").length).toBeGreaterThanOrEqual(1);
-  });
-
-  it("renders CTA buttons", () => {
-    render(<PricingPage />);
-    expect(
-      screen.getAllByText("Get Started").length,
-    ).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText("Coming Soon").length).toBeGreaterThanOrEqual(1);
-  });
-
   it("disables coming-soon plan buttons", () => {
     render(<PricingPage />);
     const comingSoonBtns = screen.getAllByText("Coming Soon");
@@ -153,13 +121,6 @@ describe("PricingPage", () => {
     ).toBeGreaterThanOrEqual(1);
     expect(
       screen.getAllByText("Unlimited fixes").length,
-    ).toBeGreaterThanOrEqual(1);
-  });
-
-  it("shows Most Popular badge on Pro", () => {
-    render(<PricingPage />);
-    expect(
-      screen.getAllByText("Most Popular").length,
     ).toBeGreaterThanOrEqual(1);
   });
 

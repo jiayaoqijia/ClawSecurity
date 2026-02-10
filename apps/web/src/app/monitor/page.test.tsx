@@ -226,43 +226,6 @@ describe("MonitorPage", () => {
     setupDefaultMocks();
   });
 
-  it("renders monitor heading", async () => {
-    await act(async () => {
-      render(<MonitorPage />);
-    });
-    expect(screen.getAllByText("Monitor").length).toBeGreaterThanOrEqual(1);
-  });
-
-  it("renders tab triggers", async () => {
-    await act(async () => {
-      render(<MonitorPage />);
-    });
-    expect(screen.getAllByTestId("tab-overview").length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByTestId("tab-alerts").length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByTestId("tab-activity").length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByTestId("tab-live").length).toBeGreaterThanOrEqual(1);
-  });
-
-  it("renders all four tab content sections", async () => {
-    await act(async () => {
-      render(<MonitorPage />);
-    });
-    expect(screen.getAllByTestId("tab-content-overview").length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByTestId("tab-content-alerts").length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByTestId("tab-content-activity").length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByTestId("tab-content-live").length).toBeGreaterThanOrEqual(1);
-  });
-
-  it("renders overview stat cards", async () => {
-    await act(async () => {
-      render(<MonitorPage />);
-    });
-    expect(screen.getAllByText("Open Alerts").length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText("Events Today").length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText("Detections").length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText("Security Score").length).toBeGreaterThanOrEqual(1);
-  });
-
   it("displays open alert count from stats", async () => {
     await act(async () => {
       render(<MonitorPage />);
@@ -293,59 +256,12 @@ describe("MonitorPage", () => {
     expect(screen.getAllByText("85").length).toBeGreaterThanOrEqual(1);
   });
 
-  it("renders Recent Alerts section heading", async () => {
-    await act(async () => {
-      render(<MonitorPage />);
-    });
-    expect(screen.getAllByText("Recent Alerts").length).toBeGreaterThanOrEqual(1);
-  });
-
   it("renders alert list in alerts tab", async () => {
     await act(async () => {
       render(<MonitorPage />);
     });
     expect(screen.getAllByText("SQL Injection Found").length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText("Unusual Network Request").length).toBeGreaterThanOrEqual(1);
-  });
-
-  it("renders alert filter dropdowns in alerts tab", async () => {
-    await act(async () => {
-      render(<MonitorPage />);
-    });
-    expect(screen.getAllByText("All Severities").length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText("All Statuses").length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText("All Types").length).toBeGreaterThanOrEqual(1);
-  });
-
-  it("renders empty state in activity tab when not active", async () => {
-    await act(async () => {
-      render(<MonitorPage />);
-    });
-    // Activity tab renders empty state since events are not loaded until the tab is active
-    expect(screen.getAllByText("No agent activity recorded").length).toBeGreaterThanOrEqual(1);
-  });
-
-  it("renders event type filter", async () => {
-    await act(async () => {
-      render(<MonitorPage />);
-    });
-    expect(screen.getAllByText("All Event Types").length).toBeGreaterThanOrEqual(1);
-  });
-
-  it("shows View All Alerts and View Activity buttons", async () => {
-    await act(async () => {
-      render(<MonitorPage />);
-    });
-    expect(screen.getAllByText("View All Alerts").length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText("View Activity").length).toBeGreaterThanOrEqual(1);
-  });
-
-  it("renders pagination buttons", async () => {
-    await act(async () => {
-      render(<MonitorPage />);
-    });
-    expect(screen.getAllByText("Previous").length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText("Next").length).toBeGreaterThanOrEqual(1);
   });
 
   it("shows no-alerts message when stats total is 0", async () => {

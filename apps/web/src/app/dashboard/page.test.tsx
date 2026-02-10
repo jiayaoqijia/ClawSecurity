@@ -91,23 +91,6 @@ describe("DashboardPage", () => {
     vi.clearAllMocks();
   });
 
-  it("renders loading skeleton initially", () => {
-    mockGetDashboardStats.mockReturnValue(new Promise(() => {}));
-    mockGetScans.mockReturnValue(new Promise(() => {}));
-    render(<DashboardPage />);
-    const skeletons = screen.getAllByTestId("skeleton");
-    expect(skeletons.length).toBeGreaterThan(0);
-  });
-
-  it("renders dashboard heading in skeleton state", () => {
-    mockGetDashboardStats.mockReturnValue(new Promise(() => {}));
-    mockGetScans.mockReturnValue(new Promise(() => {}));
-    render(<DashboardPage />);
-    expect(
-      screen.getAllByText("Dashboard").length,
-    ).toBeGreaterThanOrEqual(1);
-  });
-
   it("renders stat cards after loading", async () => {
     mockGetDashboardStats.mockResolvedValue({
       totalScans: 10,

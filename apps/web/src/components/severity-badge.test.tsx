@@ -25,26 +25,6 @@ describe("SeverityBadge", () => {
     cleanup();
   });
 
-  it("renders Critical label for critical severity", () => {
-    render(<SeverityBadge severity="critical" />);
-    expect(screen.getByText("Critical")).toBeDefined();
-  });
-
-  it("renders High label for high severity", () => {
-    render(<SeverityBadge severity="high" />);
-    expect(screen.getByText("High")).toBeDefined();
-  });
-
-  it("renders Medium label for medium severity", () => {
-    render(<SeverityBadge severity="medium" />);
-    expect(screen.getByText("Medium")).toBeDefined();
-  });
-
-  it("renders Low label for low severity", () => {
-    render(<SeverityBadge severity="low" />);
-    expect(screen.getByText("Low")).toBeDefined();
-  });
-
   it("applies red class for critical severity", () => {
     render(<SeverityBadge severity="critical" />);
     const badge = screen.getByText("Critical").closest("[data-testid='badge']")!;

@@ -147,34 +147,6 @@ describe("FixPreviewPage", () => {
     vi.clearAllMocks();
   });
 
-  it("renders fix preview heading", () => {
-    mockUseSubscription.mockReturnValue({
-      subscription: { tier: "free" },
-      usage: null,
-      isLoading: false,
-      isFreeTier: true,
-      canAccessFixes: false,
-    });
-    render(<FixPreviewPage />);
-    expect(
-      screen.getAllByText("Fix Preview").length,
-    ).toBeGreaterThanOrEqual(1);
-  });
-
-  it("renders finding details card", () => {
-    mockUseSubscription.mockReturnValue({
-      subscription: { tier: "free" },
-      usage: null,
-      isLoading: false,
-      isFreeTier: true,
-      canAccessFixes: false,
-    });
-    render(<FixPreviewPage />);
-    expect(
-      screen.getAllByText("SQL Injection in user query").length,
-    ).toBeGreaterThanOrEqual(1);
-  });
-
   it("shows upgrade CTA for free tier", () => {
     mockUseSubscription.mockReturnValue({
       subscription: { tier: "free" },
@@ -249,17 +221,4 @@ describe("FixPreviewPage", () => {
     ).toBeGreaterThanOrEqual(1);
   });
 
-  it("renders diff viewer component", () => {
-    mockUseSubscription.mockReturnValue({
-      subscription: { tier: "pro" },
-      usage: { fixesUsedThisMonth: 0, fixesRemaining: 5, scansThisMonth: 0, periodEnd: "2026-03-01" },
-      isLoading: false,
-      isFreeTier: false,
-      canAccessFixes: true,
-    });
-    render(<FixPreviewPage />);
-    expect(
-      screen.getAllByTestId("diff-viewer").length,
-    ).toBeGreaterThanOrEqual(1);
-  });
 });

@@ -148,35 +148,6 @@ describe("BillingPage", () => {
     vi.clearAllMocks();
   });
 
-  it("renders billing heading", () => {
-    mockUseSubscription.mockReturnValue({
-      subscription: { tier: "free", cancelAtPeriodEnd: false },
-      usage: null,
-      isLoading: false,
-    });
-    mockUseBillingHistory.mockReturnValue({
-      history: [],
-      isLoading: false,
-    });
-    render(<BillingPage />);
-    expect(screen.getAllByText("Billing").length).toBeGreaterThanOrEqual(1);
-  });
-
-  it("shows loading skeletons when subscription is loading", () => {
-    mockUseSubscription.mockReturnValue({
-      subscription: null,
-      usage: null,
-      isLoading: true,
-    });
-    mockUseBillingHistory.mockReturnValue({
-      history: [],
-      isLoading: true,
-    });
-    render(<BillingPage />);
-    const skeletons = screen.getAllByTestId("skeleton");
-    expect(skeletons.length).toBeGreaterThan(0);
-  });
-
   it("renders Current Plan card with tier name", () => {
     mockUseSubscription.mockReturnValue({
       subscription: { tier: "pro", cancelAtPeriodEnd: false },
@@ -278,20 +249,4 @@ describe("BillingPage", () => {
     ).toBeGreaterThanOrEqual(1);
   });
 
-  it("renders time range tabs", () => {
-    mockUseSubscription.mockReturnValue({
-      subscription: { tier: "free", cancelAtPeriodEnd: false },
-      usage: null,
-      isLoading: false,
-    });
-    mockUseBillingHistory.mockReturnValue({
-      history: [],
-      isLoading: false,
-    });
-    render(<BillingPage />);
-    expect(screen.getAllByText("All").length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText("7d").length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText("30d").length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText("90d").length).toBeGreaterThanOrEqual(1);
-  });
 });

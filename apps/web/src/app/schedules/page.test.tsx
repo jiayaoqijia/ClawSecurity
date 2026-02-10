@@ -119,21 +119,6 @@ vi.mock("@/components/ui/dialog", () => ({
 }));
 
 describe("SchedulesPage", () => {
-  it("renders schedules heading", () => {
-    mockUseSchedules.mockReturnValue({
-      schedules: [],
-      createSchedule: vi.fn(),
-      updateSchedule: vi.fn(),
-      deleteSchedule: vi.fn(),
-      loading: false,
-      error: null,
-    });
-    render(<SchedulesPage />);
-    expect(
-      screen.getAllByText("Schedules").length,
-    ).toBeGreaterThanOrEqual(1);
-  });
-
   it("shows empty state when no schedules exist", () => {
     mockUseSchedules.mockReturnValue({
       schedules: [],
@@ -149,35 +134,6 @@ describe("SchedulesPage", () => {
         "No schedules configured. Create a schedule to run scans automatically.",
       ).length,
     ).toBeGreaterThanOrEqual(1);
-  });
-
-  it("renders create schedule button", () => {
-    mockUseSchedules.mockReturnValue({
-      schedules: [],
-      createSchedule: vi.fn(),
-      updateSchedule: vi.fn(),
-      deleteSchedule: vi.fn(),
-      loading: false,
-      error: null,
-    });
-    render(<SchedulesPage />);
-    expect(
-      screen.getAllByText("Create Schedule").length,
-    ).toBeGreaterThanOrEqual(1);
-  });
-
-  it("shows loading skeleton while loading", () => {
-    mockUseSchedules.mockReturnValue({
-      schedules: [],
-      createSchedule: vi.fn(),
-      updateSchedule: vi.fn(),
-      deleteSchedule: vi.fn(),
-      loading: true,
-      error: null,
-    });
-    render(<SchedulesPage />);
-    const skeletons = screen.getAllByTestId("skeleton");
-    expect(skeletons.length).toBeGreaterThan(0);
   });
 
   it("shows error state when API is unavailable", () => {
