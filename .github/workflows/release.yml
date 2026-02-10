@@ -1,0 +1,313 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  # ── Skill + CLI packaging ──────────────────────────────────────────
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: false
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Build all packages
+        run: pnpm build
+
+      - name: Package OpenClaw skill
+        run: |
+          cd skills/clawsecurity
+          zip -r ../../clawsec-skill-${{ github.ref_name }}.zip .
+          cd ../..
+
+      - name: Package CLI
+        run: |
+          mkdir -p dist/cli
+          cp -r packages/cli/src dist/cli/
+          cp packages/cli/package.json dist/cli/
+          cp packages/cli/tsconfig.json dist/cli/ 2>/dev/null || true
+          cat > dist/cli/README.md << 'CLIEOF'
+          # ClawSec CLI
+
+          Security scanning and remediation from the command line.
+
+          ## Install
+
+          ```bash
+          npm install -g @clawsec/cli
+          ```
+
+          ## Commands
+
+          ```bash
+          clawsec scan <path>       # Scan a directory for vulnerabilities
+          clawsec fix <finding-id>  # Generate a fix patch
+          clawsec report <scan-id>  # Generate a security report
+          ```
+
+          ## Documentation
+
+          https://clawsecurity.io
+          CLIEOF
+          cd dist && zip -r ../clawsec-cli-${{ github.ref_name }}.zip cli/
+          cd ..
+
+      - name: Package plugin manifest
+        run: |
+          mkdir -p dist/plugin
+          cp openclaw.plugin.json dist/plugin/
+          cp packages/api/src/plugin.ts dist/plugin/
+          cp -r skills dist/plugin/
+          cd dist && zip -r ../clawsec-plugin-${{ github.ref_name }}.zip plugin/
+          cd ..
+
+      - name: Upload skill artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: skill
+          path: clawsec-skill-${{ github.ref_name }}.zip
+
+      - name: Upload CLI artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: cli
+          path: clawsec-cli-${{ github.ref_name }}.zip
+
+      - name: Upload plugin artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: plugin
+          path: clawsec-plugin-${{ github.ref_name }}.zip
+
+  # ── Desktop app builds ─────────────────────────────────────────────
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: ubuntu-22.04
+            target: linux
+            label: Linux
+          - platform: macos-latest
+            target: macos-aarch64
+            label: macOS (Apple Silicon)
+          - platform: macos-13
+            target: macos-x86_64
+            label: macOS (Intel)
+          - platform: windows-latest
+            target: windows
+            label: Windows
+
+    runs-on: ${{ matrix.platform }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: false
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Rust cache
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop/src-tauri
+
+      - name: Install Linux dependencies
+        if: matrix.target == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            libappindicator3-dev \
+            librsvg2-dev \
+            patchelf
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Build shared package
+        run: pnpm --filter @clawsec/shared build
+
+      - name: Build desktop frontend
+        working-directory: apps/desktop
+        run: pnpm run build
+
+      - name: Build Tauri app
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          projectPath: apps/desktop
+          tagName: ${{ github.ref_name }}
+          releaseName: "ClawSecurity ${{ github.ref_name }}"
+          releaseBody: ""
+          releaseDraft: true
+          prerelease: false
+
+  # ── Final release with all artifacts ────────────────────────────────
+  release:
+    runs-on: ubuntu-latest
+    needs: [package, desktop]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download skill artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: skill
+          path: artifacts/
+
+      - name: Download CLI artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: cli
+          path: artifacts/
+
+      - name: Download plugin artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: plugin
+          path: artifacts/
+
+      - name: Update release with all artifacts
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # Upload additional artifacts to the draft release created by tauri-action
+          gh release upload ${{ github.ref_name }} \
+            artifacts/clawsec-skill-${{ github.ref_name }}.zip \
+            artifacts/clawsec-cli-${{ github.ref_name }}.zip \
+            artifacts/clawsec-plugin-${{ github.ref_name }}.zip \
+            --clobber
+
+          # Update the release body with the full release notes
+          gh release edit ${{ github.ref_name }} --notes "$(cat <<'EOF'
+          ## ClawSecurity ${{ github.ref_name }}
+
+          Security scanning, remediation, and monitoring platform for AI coding agents.
+
+          ---
+
+          ### 🖥️ Desktop App — ClawSec Guard
+
+          Real-time security monitoring daemon for AI coding assistants.
+
+          | Platform | File |
+          |----------|------|
+          | **Windows** | `.msi` installer or `.exe` setup |
+          | **macOS (Apple Silicon)** | `.dmg` disk image (M1/M2/M3) |
+          | **macOS (Intel)** | `.dmg` disk image (x86_64) |
+          | **Linux** | `.deb` package or `.AppImage` |
+
+          **Features:**
+          - Live I/O monitoring — captures stdin/stdout/stderr from AI agents
+          - Sensitive data detection — 26 patterns across 6 categories (API keys, secrets, PII)
+          - Real-time alerts — instant notifications when sensitive data is detected
+          - Process monitoring — track agent processes and resource usage
+          - System tray — runs quietly in background with tray icon
+          - Offline-first with cloud sync to ClawSecurity API
+
+          **Requirements:** Windows 10+ / macOS 12+ / Ubuntu 22.04+
+
+          ---
+
+          ### 🛡️ OpenClaw Skill
+
+          Install the ClawSecurity skill in your OpenClaw agent for security scanning from chat.
+
+          **Download:** `clawsec-skill-${{ github.ref_name }}.zip`
+
+          **Install:**
+          ```bash
+          # Via ClawHub
+          clawhub install clawsecurity
+
+          # Or manually
+          unzip clawsec-skill-${{ github.ref_name }}.zip -d ~/.openclaw/skills/clawsecurity
+          ```
+
+          **Commands:**
+          - `/clawsec-scan <path>` — Scan code for vulnerabilities
+          - `/clawsec-fix <finding-id>` — Generate a fix patch
+          - `/clawsec-report <scan-id>` — Generate a security report
+          - `/clawsec-monitor <text>` — Check for sensitive data leaks
+
+          ---
+
+          ### ⌨️ CLI
+
+          Command-line security scanner and fixer.
+
+          **Download:** `clawsec-cli-${{ github.ref_name }}.zip`
+
+          **Install:**
+          ```bash
+          npm install -g @clawsec/cli
+          ```
+
+          **Commands:**
+          ```bash
+          clawsec scan <path>       # Multi-engine security scan
+          clawsec fix <finding-id>  # Generate remediation patch
+          clawsec report <scan-id>  # Export security report
+          ```
+
+          ---
+
+          ### 🌐 Web App
+
+          Full-featured security dashboard at [clawsecurity.io](https://clawsecurity.io).
+
+          - Dashboard with security overview and scan history
+          - Scan detail with OWASP radar chart
+          - Fix preview with side-by-side diff viewer
+          - Real-time agent monitoring with terminal feed
+          - Billing and subscription management
+          - GitHub integration for auto-scan on push/PR
+
+          ---
+
+          ### 🔌 OpenClaw Plugin
+
+          Full plugin package for integrating ClawSecurity into the OpenClaw platform.
+
+          **Download:** `clawsec-plugin-${{ github.ref_name }}.zip`
+
+          Includes `openclaw.plugin.json` manifest, plugin entry point, and skill definitions.
+
+          ---
+
+          ### Getting Started
+
+          1. **Web:** Sign up at [clawsecurity.io](https://clawsecurity.io) with Google or GitHub
+          2. **Desktop:** Download the installer for your platform and sign in
+          3. **CLI:** Install via npm and set your API key: `export CLAWSEC_API_KEY=<your-key>`
+          4. **OpenClaw:** Install the skill and configure your API key in `openclaw.json`
+
+          ---
+
+          Full changelog: https://github.com/alt-research/clawsecurity/compare/main...${{ github.ref_name }}
+          EOF
+          )"

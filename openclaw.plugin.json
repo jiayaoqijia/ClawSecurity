@@ -3,5 +3,12 @@
   "version": "0.1.0",
   "description": "Security scanning and remediation for OpenClaw agents",
   "entry": "packages/api/src/plugin.ts",
-  "capabilities": ["security-scan", "security-fix", "security-report"]
+  "skills": "skills",
+  "capabilities": [
+    "security-scan",
+    "security-fix",
+    "security-report",
+    "sensitive-data-detection",
+    "agent-monitoring"
+  ]
 }
