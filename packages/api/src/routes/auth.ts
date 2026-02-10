@@ -5,6 +5,9 @@ import {
   findByGitHubId,
   createGitHubUser,
   linkGitHubAccount,
+  findByGoogleId,
+  createGoogleUser,
+  linkGoogleAccount,
   validatePassword,
   createApiKey,
   deleteApiKey,
@@ -18,6 +21,12 @@ import {
   exchangeCodeForToken,
   getGitHubUser,
 } from "../services/github-oauth.js";
+import {
+  generateGoogleState,
+  getGoogleAuthorizationUrl,
+  exchangeGoogleCodeForToken,
+  getGoogleUser,
+} from "../services/google-oauth.js";
 
 const auth = new Hono();
 
@@ -237,6 +246,87 @@ auth.get("/github/callback", async (c) => {
     name: ghUser.name ?? ghUser.login,
     githubId: githubIdStr,
     avatarUrl: ghUser.avatar_url,
+  });
+
+  const token = await signToken(newUser.id);
+  return c.json({ user: newUser, token }, 201);
+});
+
+// GET /google - Redirect to Google OAuth authorization
+auth.get("/google", (c) => {
+  cleanExpiredStates();
+  const state = generateGoogleState();
+  oauthStates.set(state, Date.now());
+
+  const url = getGoogleAuthorizationUrl(state);
+  return c.redirect(url);
+});
+
+// GET /google/authorize - Return authorization URL as JSON (API-friendly)
+auth.get("/google/authorize", (c) => {
+  cleanExpiredStates();
+  const state = generateGoogleState();
+  oauthStates.set(state, Date.now());
+
+  const url = getGoogleAuthorizationUrl(state);
+  return c.json({ url, state });
+});
+
+// GET /google/callback - Handle Google OAuth callback
+auth.get("/google/callback", async (c) => {
+  const code = c.req.query("code");
+  const state = c.req.query("state");
+
+  if (!code || typeof code !== "string") {
+    return c.json({ error: "Missing code parameter", status: 400 }, 400);
+  }
+  if (!state || !oauthStates.has(state)) {
+    return c.json({ error: "Invalid or expired state parameter", status: 400 }, 400);
+  }
+
+  oauthStates.delete(state);
+
+  let accessToken: string;
+  try {
+    accessToken = await exchangeGoogleCodeForToken(code);
+  } catch {
+    return c.json({ error: "Failed to exchange code for token", status: 502 }, 502);
+  }
+
+  let googleUser: Awaited<ReturnType<typeof getGoogleUser>>;
+  try {
+    googleUser = await getGoogleUser(accessToken);
+  } catch {
+    return c.json({ error: "Failed to fetch Google user profile", status: 502 }, 502);
+  }
+
+  if (!googleUser.email || !googleUser.email_verified) {
+    return c.json({ error: "Google account has no verified email", status: 400 }, 400);
+  }
+
+  const googleId = googleUser.sub;
+
+  // Check if user already exists by Google ID
+  let existingUser = await findByGoogleId(googleId);
+  if (existingUser) {
+    const token = await signToken(existingUser.id);
+    return c.json({ user: toPublicUser(existingUser), token });
+  }
+
+  // Check if user exists by email - link Google account
+  existingUser = await findByEmail(googleUser.email);
+  if (existingUser) {
+    await linkGoogleAccount(existingUser.id, googleId, googleUser.picture ?? null);
+    const token = await signToken(existingUser.id);
+    return c.json({ user: toPublicUser(existingUser), token });
+  }
+
+  // Create new user with Google profile
+  const newUser = await createGoogleUser({
+    email: googleUser.email,
+    name: googleUser.name ?? null,
+    googleId,
+    avatarUrl: googleUser.picture ?? null,
   });
 
   const token = await signToken(newUser.id);

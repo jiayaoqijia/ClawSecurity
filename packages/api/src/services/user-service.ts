@@ -216,6 +216,56 @@ export async function linkGitHubAccount(
     .where(eq(users.id, userId));
 }
 
+export async function findByGoogleId(googleId: string) {
+  const [user] = await db
+    .select()
+    .from(users)
+    .where(eq(users.googleId, googleId));
+  return user ?? null;
+}
+
+export interface CreateGoogleUserInput {
+  email: string;
+  name: string | null;
+  googleId: string;
+  avatarUrl: string | null;
+}
+
+export async function createGoogleUser(input: CreateGoogleUserInput): Promise<UserRecord> {
+  // Google users get a random password hash since they authenticate via OAuth
+  const passwordHash = await hash(randomBytes(32).toString("hex"), BCRYPT_ROUNDS);
+
+  const [user] = await db
+    .insert(users)
+    .values({
+      email: input.email.toLowerCase().trim(),
+      passwordHash,
+      name: input.name,
+      googleId: input.googleId,
+      avatarUrl: input.avatarUrl,
+    })
+    .returning();
+
+  if (!user) throw new Error("Failed to create Google user");
+
+  await createFreeSubscription(user.id).catch(() => {
+    // Non-fatal: subscription creation failure should not block registration
+  });
+
+  return toUserRecord(user);
+}
+
+export async function linkGoogleAccount(
+  userId: string,
+  googleId: string,
+  avatarUrl: string | null,
+): Promise<void> {
+  await db
+    .update(users)
+    .set({ googleId, avatarUrl })
+    .where(eq(users.id, userId));
+}
+
 export function toPublicUser(user: typeof users.$inferSelect): UserRecord {
   return toUserRecord(user);
 }

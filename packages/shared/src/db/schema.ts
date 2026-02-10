@@ -80,6 +80,7 @@ export const users = pgTable("users", {
   role: text("role").notNull().default("user"),
   apiKey: text("api_key"),
   githubId: text("github_id").unique(),
+  googleId: text("google_id").unique(),
   avatarUrl: text("avatar_url"),
   stripeCustomerId: text("stripe_customer_id").unique(),
   createdAt: timestamp("created_at").defaultNow(),

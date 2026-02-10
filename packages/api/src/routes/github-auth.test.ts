@@ -8,6 +8,9 @@ vi.mock("../services/user-service.js", () => ({
   findByGitHubId: vi.fn(),
   createGitHubUser: vi.fn(),
   linkGitHubAccount: vi.fn(),
+  findByGoogleId: vi.fn(),
+  createGoogleUser: vi.fn(),
+  linkGoogleAccount: vi.fn(),
   validatePassword: vi.fn(),
   createApiKey: vi.fn(),
   deleteApiKey: vi.fn(),
@@ -40,6 +43,14 @@ vi.mock("../services/github-oauth.js", () => ({
   ),
   exchangeCodeForToken: vi.fn(),
   getGitHubUser: vi.fn(),
+}));
+
+// Mock google-oauth service (imported by auth.ts)
+vi.mock("../services/google-oauth.js", () => ({
+  generateGoogleState: vi.fn(() => "mock-google-state"),
+  getGoogleAuthorizationUrl: vi.fn((state: string) => `https://accounts.google.com?state=${state}`),
+  exchangeGoogleCodeForToken: vi.fn(),
+  getGoogleUser: vi.fn(),
 }));
 
 const {
