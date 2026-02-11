@@ -74,7 +74,7 @@ export async function runMigrations(): Promise<void> {
       CREATE TABLE IF NOT EXISTS users (
         id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
         email TEXT NOT NULL UNIQUE,
-        password_hash TEXT NOT NULL,
+        password_hash TEXT NOT NULL DEFAULT '',
         name TEXT,
         role TEXT NOT NULL DEFAULT 'user',
         api_key TEXT,
@@ -182,7 +182,7 @@ export async function runMigrations(): Promise<void> {
 
       CREATE TABLE IF NOT EXISTS alerts (
         id TEXT PRIMARY KEY,
-        user_id TEXT NOT NULL REFERENCES users(id),
+        user_id TEXT NOT NULL,
         type TEXT NOT NULL,
         severity TEXT NOT NULL,
         status TEXT NOT NULL DEFAULT 'open',
@@ -199,7 +199,7 @@ export async function runMigrations(): Promise<void> {
 
       CREATE TABLE IF NOT EXISTS io_events (
         id TEXT PRIMARY KEY,
-        user_id TEXT NOT NULL REFERENCES users(id),
+        user_id TEXT NOT NULL,
         agent_name TEXT NOT NULL,
         pid INTEGER,
         event_type TEXT NOT NULL,
