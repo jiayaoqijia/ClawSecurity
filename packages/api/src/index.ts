@@ -28,6 +28,10 @@ import { corsMiddleware } from "./middleware/cors.js";
 import { securityHeaders } from "./middleware/security-headers.js";
 import { rateLimiter } from "./middleware/rate-limiter.js";
 import { setupGracefulShutdown } from "./shutdown.js";
+import { runMigrations } from "./db/migrate.js";
+
+// Run DB migrations before starting the server
+await runMigrations();
 
 const app = new Hono();
 
