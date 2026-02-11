@@ -113,10 +113,10 @@ describe("LandingPage", () => {
     ).toBeGreaterThanOrEqual(1);
   });
 
-  it("renders dashboard and pricing CTA links", () => {
+  it("renders sign-in and pricing CTA links", () => {
     render(<LandingPage />);
     expect(
-      screen.getAllByText("Go to Dashboard").length,
+      screen.getAllByText("Sign In").length,
     ).toBeGreaterThanOrEqual(1);
     expect(
       screen.getAllByText("View Pricing").length,
@@ -189,7 +189,7 @@ describe("LandingPage", () => {
       screen.getAllByText("Ready to secure your code?").length,
     ).toBeGreaterThanOrEqual(1);
     expect(
-      screen.getAllByText("Start Free Scan").length,
+      screen.getAllByText("Sign In to Scan").length,
     ).toBeGreaterThanOrEqual(1);
     expect(
       screen.getAllByText("Compare Plans").length,
@@ -213,11 +213,11 @@ describe("LandingPage", () => {
     expect(cards.length).toBeGreaterThanOrEqual(14);
   });
 
-  it("links dashboard buttons to /dashboard", () => {
+  it("links sign-in button to /login", () => {
     render(<LandingPage />);
-    const dashLinks = screen.getAllByText("Go to Dashboard");
-    const link = dashLinks[0].closest("a");
-    expect(link?.getAttribute("href")).toBe("/dashboard");
+    const signInLinks = screen.getAllByText("Sign In");
+    const link = signInLinks[0].closest("a");
+    expect(link?.getAttribute("href")).toBe("/login");
   });
 
   it("links pricing buttons to /pricing", () => {

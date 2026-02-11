@@ -13,8 +13,10 @@ import {
   CalendarClock,
   Settings,
   Tags,
+  LogOut,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useAuth } from "@/lib/auth-context";
 
 const navItems = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
@@ -30,14 +32,15 @@ const navItems = [
 
 export function Sidebar() {
   const pathname = usePathname();
+  const { user, logout } = useAuth();
 
   return (
-    <aside className="hidden w-64 shrink-0 border-r border-border bg-card md:block">
+    <aside className="hidden w-64 shrink-0 border-r border-border bg-card md:flex md:flex-col">
       <div className="flex h-14 items-center gap-2 border-b border-border px-6">
         <Image src="/logo.svg" alt="VCB" width={24} height={24} />
         <span className="text-lg font-bold tracking-tight">ClawSecurity</span>
       </div>
-      <nav className="flex flex-col gap-1 p-4">
+      <nav className="flex flex-1 flex-col gap-1 p-4">
         {navItems.map((item) => {
           const isActive =
             pathname === item.href ||
@@ -59,6 +62,39 @@ export function Sidebar() {
           );
         })}
       </nav>
+
+      {user && (
+        <div className="border-t border-border p-4">
+          <div className="flex items-center gap-3">
+            {user.avatarUrl ? (
+              <img
+                src={user.avatarUrl}
+                alt=""
+                className="h-8 w-8 rounded-full"
+              />
+            ) : (
+              <div className="flex h-8 w-8 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground">
+                {(user.name ?? user.email).charAt(0).toUpperCase()}
+              </div>
+            )}
+            <div className="flex-1 truncate">
+              <p className="truncate text-sm font-medium">
+                {user.name ?? user.email}
+              </p>
+              <p className="truncate text-xs text-muted-foreground">
+                {user.email}
+              </p>
+            </div>
+            <button
+              onClick={logout}
+              className="rounded-md p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
+              title="Sign out"
+            >
+              <LogOut className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+      )}
     </aside>
   );
 }

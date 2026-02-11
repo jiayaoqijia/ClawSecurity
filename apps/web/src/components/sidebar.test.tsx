@@ -30,6 +30,17 @@ vi.mock("@/lib/utils", () => ({
   cn: (...inputs: string[]) => inputs.filter(Boolean).join(" "),
 }));
 
+vi.mock("@/lib/auth-context", () => ({
+  useAuth: () => ({
+    user: null,
+    token: null,
+    isLoading: false,
+    login: () => {},
+    logout: () => {},
+    setSession: () => {},
+  }),
+}));
+
 const navHrefs = [
   "/dashboard",
   "/scans",

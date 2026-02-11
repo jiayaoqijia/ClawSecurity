@@ -111,8 +111,8 @@ export default function LandingPage() {
         </p>
         <div className="flex flex-wrap items-center justify-center gap-4">
           <Button asChild size="lg">
-            <Link href="/dashboard">
-              Go to Dashboard
+            <Link href="/login">
+              Sign In
               <ArrowRight className="ml-2 h-4 w-4" />
             </Link>
           </Button>
@@ -223,8 +223,8 @@ export default function LandingPage() {
         </p>
         <div className="mt-6 flex flex-wrap items-center justify-center gap-4">
           <Button asChild size="lg">
-            <Link href="/dashboard">
-              Start Free Scan
+            <Link href="/login">
+              Sign In to Scan
               <ArrowRight className="ml-2 h-4 w-4" />
             </Link>
           </Button>

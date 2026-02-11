@@ -3,6 +3,8 @@ import Script from "next/script";
 import { Geist, Geist_Mono } from "next/font/google";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Web3Provider } from "@/components/web3-provider";
+import { AuthProvider } from "@/lib/auth-context";
+import { AuthGate } from "@/components/auth-gate";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Sidebar } from "@/components/sidebar";
 import { Footer } from "@/components/footer";
@@ -57,23 +59,27 @@ gtag('config', 'G-MXEHZ0K2E5');`}
           enableSystem
           disableTransitionOnChange
         >
-          <Web3Provider>
-            <div className="flex h-screen overflow-hidden">
-              <Sidebar />
-              <div className="flex flex-1 flex-col overflow-hidden">
-                <header className="flex h-14 items-center justify-between border-b border-border px-6">
-                  <div className="flex items-center gap-2 md:hidden">
-                    <Image src="/logo.svg" alt="VCB" width={20} height={20} />
-                    <span className="font-bold">ClawSecurity</span>
-                  </div>
-                  <div className="hidden md:block" />
-                  <ThemeToggle />
-                </header>
-                <main className="flex-1 overflow-y-auto p-6">{children}</main>
-                <Footer />
+          <AuthProvider>
+            <Web3Provider>
+              <div className="flex h-screen overflow-hidden">
+                <Sidebar />
+                <div className="flex flex-1 flex-col overflow-hidden">
+                  <header className="flex h-14 items-center justify-between border-b border-border px-6">
+                    <div className="flex items-center gap-2 md:hidden">
+                      <Image src="/logo.svg" alt="VCB" width={20} height={20} />
+                      <span className="font-bold">ClawSecurity</span>
+                    </div>
+                    <div className="hidden md:block" />
+                    <ThemeToggle />
+                  </header>
+                  <main className="flex-1 overflow-y-auto p-6">
+                    <AuthGate>{children}</AuthGate>
+                  </main>
+                  <Footer />
+                </div>
               </div>
-            </div>
-          </Web3Provider>
+            </Web3Provider>
+          </AuthProvider>
         </ThemeProvider>
       </body>
     </html>

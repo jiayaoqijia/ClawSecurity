@@ -276,12 +276,27 @@ auth.get("/google/authorize", (c) => {
 auth.get("/google/callback", async (c) => {
   const code = c.req.query("code");
   const state = c.req.query("state");
+  const frontendUrl = process.env["FRONTEND_URL"] ?? "";
+
+  function errorResponse(msg: string, status: 400 | 502) {
+    if (frontendUrl) {
+      return c.redirect(`${frontendUrl}/login?error=${encodeURIComponent(msg)}`);
+    }
+    return c.json({ error: msg, status }, status);
+  }
+
+  function successResponse(user: ReturnType<typeof toPublicUser>, token: string, created: boolean) {
+    if (frontendUrl) {
+      return c.redirect(`${frontendUrl}/auth/callback?token=${encodeURIComponent(token)}`);
+    }
+    return c.json({ user, token }, created ? 201 : 200);
+  }
 
   if (!code || typeof code !== "string") {
-    return c.json({ error: "Missing code parameter", status: 400 }, 400);
+    return errorResponse("Missing code parameter", 400);
   }
   if (!state || !oauthStates.has(state)) {
-    return c.json({ error: "Invalid or expired state parameter", status: 400 }, 400);
+    return errorResponse("Invalid or expired state parameter", 400);
   }
 
   oauthStates.delete(state);
@@ -290,18 +305,18 @@ auth.get("/google/callback", async (c) => {
   try {
     accessToken = await exchangeGoogleCodeForToken(code);
   } catch {
-    return c.json({ error: "Failed to exchange code for token", status: 502 }, 502);
+    return errorResponse("Failed to exchange code for token", 502);
   }
 
   let googleUser: Awaited<ReturnType<typeof getGoogleUser>>;
   try {
     googleUser = await getGoogleUser(accessToken);
   } catch {
-    return c.json({ error: "Failed to fetch Google user profile", status: 502 }, 502);
+    return errorResponse("Failed to fetch Google user profile", 502);
   }
 
   if (!googleUser.email || !googleUser.email_verified) {
-    return c.json({ error: "Google account has no verified email", status: 400 }, 400);
+    return errorResponse("Google account has no verified email", 400);
   }
 
   const googleId = googleUser.sub;
@@ -310,7 +325,7 @@ auth.get("/google/callback", async (c) => {
   let existingUser = await findByGoogleId(googleId);
   if (existingUser) {
     const token = await signToken(existingUser.id);
-    return c.json({ user: toPublicUser(existingUser), token });
+    return successResponse(toPublicUser(existingUser), token, false);
   }
 
   // Check if user exists by email - link Google account
@@ -318,7 +333,7 @@ auth.get("/google/callback", async (c) => {
   if (existingUser) {
     await linkGoogleAccount(existingUser.id, googleId, googleUser.picture ?? null);
     const token = await signToken(existingUser.id);
-    return c.json({ user: toPublicUser(existingUser), token });
+    return successResponse(toPublicUser(existingUser), token, false);
   }
 
   // Create new user with Google profile
@@ -330,7 +345,7 @@ auth.get("/google/callback", async (c) => {
   });
 
   const token = await signToken(newUser.id);
-  return c.json({ user: newUser, token }, 201);
+  return successResponse(newUser, token, true);
 });
 
 export { auth };
