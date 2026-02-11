@@ -223,11 +223,12 @@ export interface DashboardStats {
 }
 
 export async function getDashboardStats(): Promise<DashboardStats> {
-  const [scans, billing] = await Promise.all([
+  const [rawScans, billing] = await Promise.all([
     apiFetch<ScanResponse[]>("/api/v1/scan").catch(() => [] as ScanResponse[]),
     apiFetch<BillingStatsResponse>("/api/v1/billing").catch(() => null),
   ]);
 
+  const scans = Array.isArray(rawScans) ? rawScans : [];
   const completedScans = scans.filter((s) => s.status === "completed");
   const totalFindings = completedScans.reduce(
     (sum, s) => sum + s.findingsCount,
@@ -255,8 +256,9 @@ export async function getDashboardStats(): Promise<DashboardStats> {
 
 // --- Scan listing ---
 
-export function getScans(): Promise<ScanResponse[]> {
-  return apiFetch<ScanResponse[]>("/api/v1/scan");
+export async function getScans(): Promise<ScanResponse[]> {
+  const data = await apiFetch<ScanResponse[]>("/api/v1/scan");
+  return Array.isArray(data) ? data : [];
 }
 
 // --- GitHub integration endpoints ---

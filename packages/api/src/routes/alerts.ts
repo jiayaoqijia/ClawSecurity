@@ -25,7 +25,7 @@ alertRoutes.get("/", async (c) => {
   const offset = c.req.query("offset") ? parseInt(c.req.query("offset")!, 10) : undefined;
 
   const result = await getAlerts(user.id, { severity, status, type, source, limit, offset });
-  return c.json(result);
+  return c.json(result.alerts);
 });
 
 // GET /stats - Alert statistics
@@ -36,7 +36,17 @@ alertRoutes.get("/stats", async (c) => {
   }
 
   const stats = await getAlertStats(user.id);
-  return c.json(stats);
+  return c.json({
+    total: stats.total,
+    open: stats.byStatus.open,
+    acknowledged: stats.byStatus.acknowledged,
+    resolved: stats.byStatus.resolved,
+    dismissed: stats.byStatus.dismissed,
+    critical: stats.bySeverity.critical,
+    high: stats.bySeverity.high,
+    medium: stats.bySeverity.medium,
+    low: stats.bySeverity.low,
+  });
 });
 
 // GET /:id - Get single alert

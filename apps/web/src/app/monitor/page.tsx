@@ -76,7 +76,7 @@ export default function MonitorPage() {
         ]);
         setAlertStats(aStats);
         setDynamicStats(dStats);
-        setAlerts(recentAlerts);
+        setAlerts(Array.isArray(recentAlerts) ? recentAlerts : []);
       } finally {
         setLoading(false);
       }
@@ -93,7 +93,7 @@ export default function MonitorPage() {
       if (alertFilters.status !== "all") params["status"] = alertFilters.status;
       if (alertFilters.type !== "all") params["type"] = alertFilters.type;
       const data = await getAlerts(params as Parameters<typeof getAlerts>[0]);
-      setAlerts(data);
+      setAlerts(Array.isArray(data) ? data : []);
     } catch {
       setAlerts([]);
     } finally {
@@ -112,7 +112,7 @@ export default function MonitorPage() {
       const params: Record<string, string | number> = { limit: PAGE_SIZE, offset: eventPage * PAGE_SIZE };
       if (eventFilters.eventType !== "all") params["eventType"] = eventFilters.eventType;
       const data = await getDynamicEvents(params as Parameters<typeof getDynamicEvents>[0]);
-      setDynamicEvents(data);
+      setDynamicEvents(Array.isArray(data) ? data : []);
     } catch {
       setDynamicEvents([]);
     } finally {
@@ -131,11 +131,13 @@ export default function MonitorPage() {
 
     async function fetchFeed() {
       try {
-        const [recentAlerts, recentEvents] = await Promise.all([
+        const [rawAlerts, rawEvents] = await Promise.all([
           getAlerts({ limit: 20 }).catch(() => []),
           getDynamicEvents({ limit: 20 }).catch(() => []),
         ]);
         if (cancelled) return;
+        const recentAlerts = Array.isArray(rawAlerts) ? rawAlerts : [];
+        const recentEvents = Array.isArray(rawEvents) ? rawEvents : [];
         const merged = [
           ...recentAlerts.map((a: AlertResponse) => ({
             id: `alert-${a.id}`,

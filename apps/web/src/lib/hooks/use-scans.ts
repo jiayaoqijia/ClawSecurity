@@ -30,8 +30,8 @@ export function useScans(): UseScansReturn {
           res.status,
         );
       }
-      const data = (await res.json()) as ScanResponse[];
-      setScans(data);
+      const data = await res.json();
+      setScans(Array.isArray(data) ? data as ScanResponse[] : []);
     } catch (err) {
       const message =
         err instanceof ApiError ? err.message : "Failed to fetch scans";

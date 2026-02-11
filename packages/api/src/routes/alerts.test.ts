@@ -74,8 +74,7 @@ describe("alert routes", () => {
       });
       expect(res.status).toBe(200);
       const body = await res.json();
-      expect(body.alerts).toHaveLength(1);
-      expect(body.total).toBe(1);
+      expect(body).toHaveLength(1);
     });
 
     it("passes query params as filters", async () => {
@@ -116,7 +115,8 @@ describe("alert routes", () => {
       expect(res.status).toBe(200);
       const body = await res.json();
       expect(body.total).toBe(5);
-      expect(body.byStatus.open).toBe(3);
+      expect(body.open).toBe(3);
+      expect(body.critical).toBe(1);
     });
   });
 
