@@ -4,7 +4,8 @@ import type {
   NotificationSettings,
 } from "@/lib/types";
 
-const API_BASE = process.env["NEXT_PUBLIC_API_URL"] ?? "http://localhost:3001";
+// eslint-disable-next-line @typescript-eslint/dot-notation -- Next.js inlines NEXT_PUBLIC_ at build time
+const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001";
 
 export class ApiError extends Error {
   constructor(
