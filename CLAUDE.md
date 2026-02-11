@@ -86,7 +86,7 @@
 - **DB:** PostgreSQL with Drizzle ORM (`packages/shared/src/db/schema.ts`)
 - **Queue:** BullMQ (ingestion) + Temporal (workflow orchestration)
 - **Sandbox:** E2B / Firecracker microVMs for isolated scan execution
-- **Payment:** Stripe subscriptions (fiat) + USDC on Base L2 (crypto). Three tiers: Free (scans only), Pro ($19/mo, 5 fixes), Enterprise ($99/mo, unlimited)
+- **Payment:** Stripe subscriptions (fiat) + USDC on Base L2 (crypto). Three tiers: Free (scans only), Pro (coming soon), Enterprise (coming soon)
 - **Frontend:** Next.js 16 + shadcn/ui + Tailwind CSS v4, dark-mode-first
 - **UI Components:** react-diff-viewer-continued, Xterm.js, Recharts, Nivo
 - **Worker:** Temporal workflows + activities wrapping scanner/fixer (`packages/worker/`)

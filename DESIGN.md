@@ -1,6 +1,6 @@
 # ClawSecurity: The "Ant Colony" Architecture
 
-> Free security scanning for OpenClaw agents/users. Subscription-based remediation: Free / Pro ($19/mo) / Enterprise ($99/mo) via Stripe and USDC on Base L2.
+> Free security scanning for OpenClaw agents/users. Subscription-based remediation: Free / Pro / Enterprise (coming soon) via Stripe and USDC on Base L2.
 
 ## 1. Security Arsenal (Tools, Repos & Databases)
 
@@ -230,8 +230,8 @@ Anthropic's red team disclosed 500+ high-severity zero-day vulnerabilities disco
 | Tier | Price | Fixes/Month | Priority Queue | API Access |
 |------|-------|-------------|----------------|------------|
 | **Free** | $0 | 0 (scans only) | No | No |
-| **Pro** | $19/mo | 5 | Yes | No |
-| **Enterprise** | $99/mo | Unlimited | Yes | Yes |
+| **Pro** | Coming Soon | Included | Yes | No |
+| **Enterprise** | Coming Soon | Unlimited | Yes | Yes |
 
 **Fiat (Stripe):**
 - Stripe Subscriptions API for recurring billing
@@ -251,7 +251,7 @@ Anthropic's red team disclosed 500+ high-severity zero-day vulnerabilities disco
 - `fixesUsedThisMonth` counter in subscriptions table
 - Incremented on each patch download via `incrementFixUsage()`
 - Monthly reset via `resetMonthlyUsage()` at period boundary
-- Pro tier gated at 5 fixes/month; Enterprise unlimited
+- Pro tier gated at a monthly fix limit; Enterprise unlimited
 
 ---
 
@@ -429,8 +429,8 @@ CREATE TABLE rule_versions (
 | Tier | Price | Features |
 |------|-------|----------|
 | **Free** | $0 | Unlimited scans, file watcher, local-only findings, no fixes |
-| **Pro** | $19/mo | 5 fixes/month, priority queue, cloud sync, real-time monitoring |
-| **Enterprise** | $99/mo | Unlimited fixes, API access, team/org support, dedicated support |
+| **Pro** | Coming Soon | Fix patches, priority queue, cloud sync, real-time monitoring |
+| **Enterprise** | Coming Soon | Unlimited fixes, API access, team/org support, dedicated support |
 
 ### 5.7 Desktop Project Structure
 

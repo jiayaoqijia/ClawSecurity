@@ -45,9 +45,9 @@ const tierNames: Record<string, string> = {
 };
 
 const tierPrices: Record<string, string> = {
-  free: "$0/mo",
-  pro: "$19/mo",
-  enterprise: "$99/mo",
+  free: "Free",
+  pro: "Pro (Coming Soon)",
+  enterprise: "Enterprise (Coming Soon)",
 };
 
 export default function ManageSubscriptionPage() {
@@ -194,7 +194,7 @@ export default function ManageSubscriptionPage() {
                 ) : (
                   <ArrowUpRight className="mr-2 h-4 w-4" />
                 )}
-                Upgrade to Enterprise ($99/mo)
+                Upgrade to Enterprise
               </Button>
             )}
             {tier === "enterprise" && (
@@ -209,7 +209,7 @@ export default function ManageSubscriptionPage() {
                 ) : (
                   <ArrowDownRight className="mr-2 h-4 w-4" />
                 )}
-                Downgrade to Pro ($19/mo)
+                Downgrade to Pro
               </Button>
             )}
           </CardContent>

@@ -146,10 +146,10 @@ Authorization: Bearer $CLAWSEC_API_KEY
 
 ## Subscription Tiers
 
-| | Free | Pro ($19/mo) | Enterprise ($99/mo) |
+| | Free | Pro (Coming Soon) | Enterprise (Coming Soon) |
 |---|---|---|---|
 | Security scans | Unlimited | Unlimited | Unlimited |
-| Fix patches | — | 5/month | Unlimited |
+| Fix patches | — | Included | Unlimited |
 | Priority queue | — | Yes | Yes |
 | API access | — | — | Full |
 | Support | Community | Email | Dedicated |

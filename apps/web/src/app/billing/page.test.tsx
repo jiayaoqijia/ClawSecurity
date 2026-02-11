@@ -163,7 +163,7 @@ describe("BillingPage", () => {
       screen.getAllByText("Current Plan").length,
     ).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText("pro").length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText("$19/mo").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText("Pro (Coming Soon)").length).toBeGreaterThanOrEqual(1);
   });
 
   it("renders Usage card showing fixes used for Pro", () => {

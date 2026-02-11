@@ -30,13 +30,13 @@ const plans = [
   {
     tier: "pro" as const,
     name: "Pro",
-    price: "$19",
-    period: "/mo",
+    price: "—",
+    period: "",
     description: "Automated fix patches for your code",
-    fixLabel: "5 fixes/month",
+    fixLabel: "Fix patches included",
     features: [
       "Unlimited security scans",
-      "5 fix patches per month",
+      "Fix patches",
       "Priority scan queue",
       "Email support",
     ],
@@ -47,8 +47,8 @@ const plans = [
   {
     tier: "enterprise" as const,
     name: "Enterprise",
-    price: "$99",
-    period: "/mo",
+    price: "—",
+    period: "",
     description: "Unlimited fixes for teams and orgs",
     fixLabel: "Unlimited fixes",
     features: [

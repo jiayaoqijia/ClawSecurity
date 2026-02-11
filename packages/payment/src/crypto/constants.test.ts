@@ -82,15 +82,11 @@ describe("SUBSCRIPTION_PRICES_USDC", () => {
     expect(SUBSCRIPTION_PRICES_USDC.free).toBe(0n);
   });
 
-  it("pro tier is $19 in USDC micro-units", () => {
-    expect(SUBSCRIPTION_PRICES_USDC.pro).toBe(19_000_000n);
-    const dollars = Number(SUBSCRIPTION_PRICES_USDC.pro) / 1_000_000;
-    expect(dollars).toBe(19);
+  it("pro tier is 0 (coming soon)", () => {
+    expect(SUBSCRIPTION_PRICES_USDC.pro).toBe(0n);
   });
 
-  it("enterprise tier is $99 in USDC micro-units", () => {
-    expect(SUBSCRIPTION_PRICES_USDC.enterprise).toBe(99_000_000n);
-    const dollars = Number(SUBSCRIPTION_PRICES_USDC.enterprise) / 1_000_000;
-    expect(dollars).toBe(99);
+  it("enterprise tier is 0 (coming soon)", () => {
+    expect(SUBSCRIPTION_PRICES_USDC.enterprise).toBe(0n);
   });
 });

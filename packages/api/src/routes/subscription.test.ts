@@ -17,11 +17,11 @@ vi.mock("@clawsec/shared", () => ({
       features: ["Unlimited scans"], limits: { scansPerMonth: -1, fixesPerMonth: 0, priorityQueue: false, teamMembers: 0, apiAccess: false, dedicatedSupport: false },
     },
     pro: {
-      tier: "pro", name: "Pro", priceMonthlyUsd: 1900, comingSoon: true,
-      features: ["5 fixes/month"], limits: { scansPerMonth: -1, fixesPerMonth: 5, priorityQueue: true, teamMembers: 0, apiAccess: false, dedicatedSupport: false },
+      tier: "pro", name: "Pro", priceMonthlyUsd: 0, comingSoon: true,
+      features: ["Fix patches"], limits: { scansPerMonth: -1, fixesPerMonth: 5, priorityQueue: true, teamMembers: 0, apiAccess: false, dedicatedSupport: false },
     },
     enterprise: {
-      tier: "enterprise", name: "Enterprise", priceMonthlyUsd: 9900, comingSoon: true,
+      tier: "enterprise", name: "Enterprise", priceMonthlyUsd: 0, comingSoon: true,
       features: ["Unlimited fixes"], limits: { scansPerMonth: -1, fixesPerMonth: -1, priorityQueue: true, teamMembers: -1, apiAccess: true, dedicatedSupport: true },
     },
   },
@@ -257,7 +257,7 @@ describe("subscription routes", () => {
       expect(body[0].tier).toBe("free");
       expect(body[1].tier).toBe("pro");
       expect(body[2].tier).toBe("enterprise");
-      expect(body[1].priceMonthlyUsd).toBe(19);
+      expect(body[1].priceMonthlyUsd).toBe(0);
       expect(body[0].comingSoon).toBe(false);
       expect(body[1].comingSoon).toBe(true);
       expect(body[2].comingSoon).toBe(true);

@@ -18,6 +18,6 @@ export const PRICE_PER_LOC_USDC = 10_000n;
 /** Monthly subscription prices in USDC micro-units (6 decimals). */
 export const SUBSCRIPTION_PRICES_USDC: Record<SubscriptionTier, bigint> = {
   free: 0n,
-  pro: 19_000_000n,       // $19
-  enterprise: 99_000_000n, // $99
+  pro: 0n,                // Coming soon
+  enterprise: 0n,          // Coming soon
 };

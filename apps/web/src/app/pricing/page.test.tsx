@@ -117,7 +117,7 @@ describe("PricingPage", () => {
       screen.getAllByText("Scans only").length,
     ).toBeGreaterThanOrEqual(1);
     expect(
-      screen.getAllByText("5 fixes/month").length,
+      screen.getAllByText("Fix patches included").length,
     ).toBeGreaterThanOrEqual(1);
     expect(
       screen.getAllByText("Unlimited fixes").length,

@@ -87,7 +87,7 @@ const features = [
   {
     title: "Flexible Billing",
     description:
-      "Free tier for scans. Pro and Enterprise plans for automated fixes, paid via Stripe or USDC on Base.",
+      "Free tier for scans. Pro and Enterprise plans for automated fixes coming soon.",
     icon: BarChart3,
   },
 ];
@@ -107,7 +107,7 @@ export default function LandingPage() {
         <p className="max-w-2xl text-lg text-muted-foreground">
           ClawSecurity scans your code with Semgrep, Trivy, and osv-scanner,
           then generates verified AI patches to fix what it finds. Free scans,
-          subscription-based fixes.
+          premium fixes coming soon.
         </p>
         <div className="flex flex-wrap items-center justify-center gap-4">
           <Button asChild size="lg">
@@ -218,8 +218,8 @@ export default function LandingPage() {
           Ready to secure your code?
         </h2>
         <p className="mx-auto mt-2 max-w-lg text-muted-foreground">
-          Start with a free scan -- no credit card required. Upgrade to Pro or
-          Enterprise when you need automated fixes.
+          Start with a free scan -- no credit card required. Pro and
+          Enterprise tiers for automated fixes coming soon.
         </p>
         <div className="mt-6 flex flex-wrap items-center justify-center gap-4">
           <Button asChild size="lg">

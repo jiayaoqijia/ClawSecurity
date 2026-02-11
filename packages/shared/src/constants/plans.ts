@@ -26,12 +26,12 @@ export const PLANS: Record<SubscriptionTier, PlanDefinition> = {
   pro: {
     tier: "pro",
     name: "Pro",
-    priceMonthlyUsd: 1900,
-    priceMonthlyUsdc: 19_000_000n,
+    priceMonthlyUsd: 0,
+    priceMonthlyUsdc: 0n,
     stripePriceId: process.env.STRIPE_PRO_PRICE_ID ?? "price_pro_monthly",
     features: [
       "Unlimited security scans",
-      "5 fix patches per month",
+      "Fix patches",
       "Priority scan queue",
       "Email support",
     ],
@@ -48,8 +48,8 @@ export const PLANS: Record<SubscriptionTier, PlanDefinition> = {
   enterprise: {
     tier: "enterprise",
     name: "Enterprise",
-    priceMonthlyUsd: 9900,
-    priceMonthlyUsdc: 99_000_000n,
+    priceMonthlyUsd: 0,
+    priceMonthlyUsdc: 0n,
     stripePriceId:
       process.env.STRIPE_ENTERPRISE_PRICE_ID ?? "price_enterprise_monthly",
     features: [

@@ -12,7 +12,7 @@ Advanced AI-powered security scanning and remediation platform for code, contain
 - **Ant Colony Architecture** — Central Queen API coordinates a swarm of worker agents (Inquisitor, Surgeon, Actuary, Treasurer)
 - **OWASP Top 10 Coverage** — Full coverage with severity scoring and classification
 - **Sandboxed Execution** — Every scan runs in an isolated E2B / Firecracker microVM
-- **Flexible Billing** — Free scans, subscription-based fixes (Pro $19/mo, Enterprise $99/mo) via Stripe or USDC on Base L2
+- **Flexible Billing** — Free scans, subscription-based fixes (Pro and Enterprise tiers coming soon) via Stripe or USDC on Base L2
 - **3 Application Surfaces** — Web (Next.js 16), CLI (Commander.js), Desktop (Tauri 2)
 - **Real-Time Monitoring** — WebSocket streaming, Xterm.js live terminal, Prometheus metrics, OpenTelemetry tracing
 - **OpenClaw Integration** — Plugin manifest + installable skill for the OpenClaw agent platform
@@ -60,7 +60,7 @@ cd apps/desktop && pnpm tauri dev
 
 1. **Scan (Free)** — Submit a repo URL or local path for a comprehensive security assessment
 2. **Review** — Prioritized findings with OWASP classification, severity, and file:line locations
-3. **Subscribe** — Choose Free (scans only), Pro (5 fixes/month), or Enterprise (unlimited)
+3. **Subscribe** — Choose Free (scans only), or upgrade to Pro / Enterprise when available
 4. **Fix** — Download the verified patch or let a worker agent apply it automatically
 
 ## Architecture

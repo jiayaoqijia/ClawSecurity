@@ -165,7 +165,7 @@ export default function FixPreviewPage() {
               <Button asChild variant="outline">
                 <Link href="/pricing">
                   <ArrowUpRight className="mr-2 h-4 w-4" />
-                  Upgrade to Enterprise for unlimited fixes
+                  Upgrade to Enterprise (Coming Soon)
                 </Link>
               </Button>
             </div>

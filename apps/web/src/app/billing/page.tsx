@@ -84,9 +84,9 @@ function HistorySkeleton() {
 }
 
 const tierPrices: Record<string, string> = {
-  free: "$0/mo",
-  pro: "$19/mo",
-  enterprise: "$99/mo",
+  free: "Free",
+  pro: "Pro (Coming Soon)",
+  enterprise: "Enterprise (Coming Soon)",
 };
 
 const methodLabels: Record<string, string> = {
