@@ -1,8 +1,34 @@
-import { eq, sql } from "drizzle-orm";
+import { eq, sql, desc } from "drizzle-orm";
 import type { ScanResponse } from "@clawsec/shared";
 import { db } from "../db/index.js";
 import { scans, findings } from "../db/schema.js";
 import { enqueueScan } from "../queue/scan-queue.js";
+
+export async function listScans(): Promise<ScanResponse[]> {
+  const rows = await db
+    .select()
+    .from(scans)
+    .orderBy(desc(scans.createdAt))
+    .limit(100);
+
+  const results: ScanResponse[] = [];
+  for (const scan of rows) {
+    const [countRow] = await db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(findings)
+      .where(eq(findings.scanId, scan.id));
+
+    results.push({
+      id: scan.id,
+      repoUrl: scan.repoUrl,
+      status: scan.status,
+      findingsCount: countRow?.count ?? 0,
+      createdAt: scan.createdAt?.toISOString() ?? "",
+    });
+  }
+
+  return results;
+}
 
 export async function createScan(repoUrl: string) {
   const [scan] = await db

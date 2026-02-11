@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import type { ScanRequest } from "@clawsec/shared";
-import { createScan, getScan, getScanFindings } from "../services/scan-service.js";
+import { listScans, createScan, getScan, getScanFindings } from "../services/scan-service.js";
 import { logAuditAction } from "../services/audit-service.js";
 import {
   generateJsonReport,
@@ -11,6 +11,11 @@ import {
 const scan = new Hono();
 
 const repoUrlPattern = /^(https:\/\/|git@)[\w.\-/:@]+$/;
+
+scan.get("/", async (c) => {
+  const results = await listScans();
+  return c.json(results);
+});
 
 scan.post("/", async (c) => {
   const body = await c.req.json<Partial<ScanRequest>>();
