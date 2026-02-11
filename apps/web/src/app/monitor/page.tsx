@@ -180,7 +180,7 @@ export default function MonitorPage() {
       <div>
         <h1 className="text-3xl font-bold tracking-tight">Monitor</h1>
         <p className="text-muted-foreground">
-          Security alerts, agent activity, and live monitoring
+          Continuous visibility into threats, agent activity, and live detection
         </p>
       </div>
 

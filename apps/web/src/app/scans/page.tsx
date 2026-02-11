@@ -42,7 +42,7 @@ export default function ScansPage() {
       <div>
         <h1 className="text-3xl font-bold tracking-tight">Scans</h1>
         <p className="text-muted-foreground">
-          View and manage your security scans
+          Track every scan across your attack surface
         </p>
       </div>
 

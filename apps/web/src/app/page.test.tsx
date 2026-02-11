@@ -89,37 +89,39 @@ vi.mock("lucide-react", () => ({
   BarChart3: () => <span data-testid="icon-chart" />,
   ArrowRight: () => <span data-testid="icon-arrow" />,
   CheckCircle2: () => <span data-testid="icon-check" />,
+  Eye: () => <span data-testid="icon-eye" />,
+  Crosshair: () => <span data-testid="icon-crosshair" />,
 }));
 
 describe("LandingPage", () => {
   it("renders hero heading", () => {
     render(<LandingPage />);
     expect(
-      screen.getAllByText(/Find and fix security vulnerabilities/).length,
+      screen.getAllByText(/The Security Platform for/).length,
     ).toBeGreaterThanOrEqual(1);
   });
 
-  it("renders hero subtext with product name", () => {
+  it("renders hero subtext with attack surface messaging", () => {
     render(<LandingPage />);
     expect(
-      screen.getAllByText(/ClawSecurity scans your code/).length,
+      screen.getAllByText(/Map your entire attack surface/).length,
     ).toBeGreaterThanOrEqual(1);
   });
 
-  it("renders free scan badge", () => {
+  it("renders agentic era badge", () => {
     render(<LandingPage />);
     expect(
-      screen.getAllByText("Free security scans for every repository").length,
+      screen.getAllByText("Built for the agentic era").length,
     ).toBeGreaterThanOrEqual(1);
   });
 
-  it("renders sign-in and pricing CTA links", () => {
+  it("renders CTA links", () => {
     render(<LandingPage />);
     expect(
-      screen.getAllByText("Sign In").length,
+      screen.getAllByText("Start a Free Scan").length,
     ).toBeGreaterThanOrEqual(1);
     expect(
-      screen.getAllByText("View Pricing").length,
+      screen.getAllByText("See How It Works").length,
     ).toBeGreaterThanOrEqual(1);
   });
 
@@ -132,7 +134,7 @@ describe("LandingPage", () => {
       screen.getAllByText("Security Rules").length,
     ).toBeGreaterThanOrEqual(1);
     expect(
-      screen.getAllByText("Scan Engines").length,
+      screen.getAllByText(/3 Engines/).length,
     ).toBeGreaterThanOrEqual(1);
     expect(
       screen.getAllByText("<5 min").length,
@@ -145,61 +147,58 @@ describe("LandingPage", () => {
       screen.getAllByText("How It Works").length,
     ).toBeGreaterThanOrEqual(1);
     expect(
-      screen.getAllByText("Submit Your Repo").length,
+      screen.getAllByText("Connect Your Repo").length,
     ).toBeGreaterThanOrEqual(1);
     expect(
-      screen.getAllByText("Automated Analysis").length,
+      screen.getAllByText("Autonomous Threat Detection").length,
     ).toBeGreaterThanOrEqual(1);
     expect(
-      screen.getAllByText("Review Findings").length,
+      screen.getAllByText("Prioritized Intelligence").length,
     ).toBeGreaterThanOrEqual(1);
     expect(
-      screen.getAllByText("Apply Fixes").length,
+      screen.getAllByText("Verified Remediation").length,
     ).toBeGreaterThanOrEqual(1);
   });
 
   it("renders features section with six features", () => {
     render(<LandingPage />);
     expect(
-      screen.getAllByText("Features").length,
+      screen.getAllByText("Why ClawSecurity").length,
     ).toBeGreaterThanOrEqual(1);
     expect(
-      screen.getAllByText("Multi-Engine Scanning").length,
+      screen.getAllByText("Full-Stack Threat Detection").length,
     ).toBeGreaterThanOrEqual(1);
     expect(
-      screen.getAllByText("AI-Powered Remediation").length,
+      screen.getAllByText("Autonomous Remediation").length,
     ).toBeGreaterThanOrEqual(1);
     expect(
-      screen.getAllByText("OWASP Top 10 Coverage").length,
+      screen.getAllByText(/200\+ Rules/).length,
     ).toBeGreaterThanOrEqual(1);
     expect(
-      screen.getAllByText("Sandboxed Execution").length,
+      screen.getAllByText("Isolated by Design").length,
     ).toBeGreaterThanOrEqual(1);
     expect(
-      screen.getAllByText("Fast Results").length,
+      screen.getAllByText("Results at Machine Speed").length,
     ).toBeGreaterThanOrEqual(1);
     expect(
-      screen.getAllByText("Flexible Billing").length,
+      screen.getAllByText("Free Scans, Premium Fixes").length,
     ).toBeGreaterThanOrEqual(1);
   });
 
   it("renders CTA section", () => {
     render(<LandingPage />);
     expect(
-      screen.getAllByText("Ready to secure your code?").length,
-    ).toBeGreaterThanOrEqual(1);
-    expect(
-      screen.getAllByText("Sign In to Scan").length,
+      screen.getAllByText("Start Defending Your Code Today").length,
     ).toBeGreaterThanOrEqual(1);
     expect(
       screen.getAllByText("Compare Plans").length,
     ).toBeGreaterThanOrEqual(1);
   });
 
-  it("renders try it free demo section", () => {
+  it("renders demo section", () => {
     render(<LandingPage />);
     expect(
-      screen.getAllByText("Try It Free").length,
+      screen.getAllByText("Scan Your First Repo").length,
     ).toBeGreaterThanOrEqual(1);
     expect(
       screen.getAllByTestId("demo-scan-form").length,
@@ -209,20 +208,20 @@ describe("LandingPage", () => {
   it("renders cards for stats, how-it-works, and features", () => {
     render(<LandingPage />);
     const cards = screen.getAllByTestId("card");
-    // 4 stats + 4 how-it-works + 6 features = 14 minimum
+    // 4 stats + 4 how-it-works + 6 features + 1 demo = 15 minimum
     expect(cards.length).toBeGreaterThanOrEqual(14);
   });
 
-  it("links sign-in button to /login", () => {
+  it("links primary CTA to demo section", () => {
     render(<LandingPage />);
-    const signInLinks = screen.getAllByText("Sign In");
-    const link = signInLinks[0].closest("a");
-    expect(link?.getAttribute("href")).toBe("/login");
+    const scanLinks = screen.getAllByText("Start a Free Scan");
+    const link = scanLinks[0].closest("a");
+    expect(link?.getAttribute("href")).toBe("#demo");
   });
 
   it("links pricing buttons to /pricing", () => {
     render(<LandingPage />);
-    const pricingLinks = screen.getAllByText("View Pricing");
+    const pricingLinks = screen.getAllByText("Compare Plans");
     const link = pricingLinks[0].closest("a");
     expect(link?.getAttribute("href")).toBe("/pricing");
   });

@@ -23,7 +23,7 @@ function DashboardSkeleton() {
       <div>
         <h1 className="text-3xl font-bold tracking-tight">Dashboard</h1>
         <p className="text-muted-foreground">
-          Security overview for your projects
+          Your complete security posture at a glance
         </p>
       </div>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -131,7 +131,7 @@ export default function DashboardPage() {
       <div>
         <h1 className="text-3xl font-bold tracking-tight">Dashboard</h1>
         <p className="text-muted-foreground">
-          Security overview for your projects
+          Your complete security posture at a glance
         </p>
       </div>
 
@@ -142,7 +142,7 @@ export default function DashboardPage() {
           icon={ScanSearch}
         />
         <StatCard
-          title="Total Findings"
+          title="Active Threats"
           value={stats.criticalFindings}
           icon={AlertTriangle}
           iconClassName="text-severity-critical"
@@ -153,7 +153,7 @@ export default function DashboardPage() {
           icon={Wrench}
         />
         <StatCard
-          title="Health Score"
+          title="Security Posture"
           value={`${stats.healthScore}/100`}
           icon={Radar}
         />
@@ -162,7 +162,7 @@ export default function DashboardPage() {
       <div className="grid gap-6 lg:grid-cols-3">
         <Card className="lg:col-span-1">
           <CardHeader>
-            <CardTitle>Security Health Score</CardTitle>
+            <CardTitle>Security Posture Score</CardTitle>
           </CardHeader>
           <CardContent>
             <HealthScore score={stats.healthScore} />

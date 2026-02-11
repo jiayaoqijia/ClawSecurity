@@ -15,7 +15,7 @@ const plans = [
     name: "Free",
     price: "$0",
     period: "/mo",
-    description: "Scan your code for vulnerabilities",
+    description: "Start defending your code today",
     fixLabel: "Scans only",
     features: [
       "Unlimited security scans",
@@ -32,7 +32,7 @@ const plans = [
     name: "Pro",
     price: "—",
     period: "",
-    description: "Automated fix patches for your code",
+    description: "Autonomous remediation with verified patches",
     fixLabel: "Fix patches included",
     features: [
       "Unlimited security scans",
@@ -49,7 +49,7 @@ const plans = [
     name: "Enterprise",
     price: "—",
     period: "",
-    description: "Unlimited fixes for teams and orgs",
+    description: "Continuous protection for teams and organizations",
     fixLabel: "Unlimited fixes",
     features: [
       "Everything in Pro",
@@ -93,7 +93,7 @@ export default function PricingPage() {
       <div className="text-center">
         <h1 className="text-3xl font-bold tracking-tight">Pricing</h1>
         <p className="mt-2 text-muted-foreground">
-          Free security scans. Pay only for automated fix patches.
+          Every scan is free. Unlock autonomous remediation when you need it.
         </p>
       </div>
 
