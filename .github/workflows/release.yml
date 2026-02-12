@@ -104,18 +104,22 @@ jobs:
           - platform: ubuntu-22.04
             target: linux
             label: Linux
+            rust-targets: ""
             args: ""
           - platform: macos-latest
             target: macos-aarch64
             label: macOS (Apple Silicon)
+            rust-targets: aarch64-apple-darwin
             args: "--target aarch64-apple-darwin"
           - platform: macos-latest
             target: macos-x86_64
             label: macOS (Intel)
+            rust-targets: x86_64-apple-darwin
             args: "--target x86_64-apple-darwin"
           - platform: windows-latest
             target: windows
             label: Windows
+            rust-targets: ""
             args: ""
 
     runs-on: ${{ matrix.platform }}
@@ -134,7 +138,7 @@ jobs:
       - name: Install Rust stable
         uses: dtolnay/rust-toolchain@stable
         with:
-          targets: ${{ startsWith(matrix.target, 'macos') && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+          targets: ${{ matrix.rust-targets }}
 
       - name: Rust cache
         uses: swatinem/rust-cache@v2
@@ -155,7 +159,7 @@ jobs:
             libjavascriptcoregtk-4.1-dev
 
       - name: Import Apple signing certificate
-        if: startsWith(matrix.target, 'macos') && secrets.APPLE_CERTIFICATE != ''
+        if: startsWith(matrix.target, 'macos') && env.APPLE_CERTIFICATE != ''
         env:
           APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
           APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
@@ -164,15 +168,12 @@ jobs:
           KEYCHAIN_PATH=$RUNNER_TEMP/app-signing.keychain-db
           KEYCHAIN_PASSWORD=$(openssl rand -hex 24)
 
-          # Decode the certificate
           echo -n "$APPLE_CERTIFICATE" | base64 --decode -o $CERTIFICATE_PATH
 
-          # Create a temporary keychain
           security create-keychain -p "$KEYCHAIN_PASSWORD" $KEYCHAIN_PATH
           security set-keychain-settings -lut 21600 $KEYCHAIN_PATH
           security unlock-keychain -p "$KEYCHAIN_PASSWORD" $KEYCHAIN_PATH
 
-          # Import certificate into keychain
           security import $CERTIFICATE_PATH \
             -P "$APPLE_CERTIFICATE_PASSWORD" \
             -A -t cert -f pkcs12 \
@@ -188,29 +189,29 @@ jobs:
       - name: Build shared package
         run: pnpm --filter @clawsec/shared build
 
-      - name: Build desktop frontend
-        working-directory: apps/desktop
-        run: pnpm run build
-
       - name: Build Tauri app
-        uses: tauri-apps/tauri-action@v0
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          # macOS code signing
           APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
-          # macOS notarization
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: pnpm --filter @clawsec/desktop tauri build ${{ matrix.args }}
+
+      - name: Upload desktop artifacts
+        uses: actions/upload-artifact@v4
         with:
-          projectPath: apps/desktop
-          tauriScript: pnpm tauri
-          args: ${{ matrix.args }}
-          tagName: ${{ github.ref_name }}
-          releaseName: "ClawSecurity ${{ github.ref_name }}"
-          releaseBody: ""
-          releaseDraft: true
-          prerelease: false
+          name: desktop-${{ matrix.target }}
+          path: |
+            apps/desktop/src-tauri/target/release/bundle/**/*.deb
+            apps/desktop/src-tauri/target/release/bundle/**/*.rpm
+            apps/desktop/src-tauri/target/release/bundle/**/*.AppImage
+            apps/desktop/src-tauri/target/release/bundle/**/*.dmg
+            apps/desktop/src-tauri/target/release/bundle/**/*.msi
+            apps/desktop/src-tauri/target/release/bundle/**/*.exe
+            apps/desktop/src-tauri/target/*/release/bundle/**/*.dmg
+            apps/desktop/src-tauri/target/*/release/bundle/**/*.app
+            apps/desktop/src-tauri/target/*/release/bundle/**/*.app.tar.gz
+          if-no-files-found: warn
 
       - name: Cleanup Apple keychain
         if: startsWith(matrix.target, 'macos') && always()
@@ -218,148 +219,42 @@ jobs:
           KEYCHAIN_PATH=$RUNNER_TEMP/app-signing.keychain-db
           security delete-keychain $KEYCHAIN_PATH 2>/dev/null || true
 
-  # ── Final release with all artifacts ────────────────────────────────
+  # ── Create GitHub Release with all artifacts ───────────────────────
   release:
     runs-on: ubuntu-latest
     needs: [package, desktop]
+    if: always() && needs.package.result == 'success'
     steps:
       - uses: actions/checkout@v4
 
-      - name: Download skill artifact
+      - name: Download all artifacts
         uses: actions/download-artifact@v4
         with:
-          name: skill
           path: artifacts/
 
-      - name: Download CLI artifact
-        uses: actions/download-artifact@v4
-        with:
-          name: cli
-          path: artifacts/
+      - name: Collect release files
+        run: |
+          mkdir -p release
+          # Collect desktop binaries
+          find artifacts/desktop-* -type f \( \
+            -name '*.deb' -o -name '*.rpm' -o -name '*.AppImage' \
+            -o -name '*.dmg' -o -name '*.msi' -o -name '*.exe' \
+            -o -name '*.app.tar.gz' \
+          \) -exec cp {} release/ \; 2>/dev/null || true
+          # Collect skill/cli/plugin zips
+          find artifacts -name '*.zip' -exec cp {} release/ \; 2>/dev/null || true
+          echo "Release files:"
+          ls -la release/
 
-      - name: Download plugin artifact
-        uses: actions/download-artifact@v4
-        with:
-          name: plugin
-          path: artifacts/
-
-      - name: Update release with all artifacts
+      - name: Create GitHub Release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          # Upload additional artifacts to the draft release created by tauri-action
-          gh release upload ${{ github.ref_name }} \
-            artifacts/clawsec-skill-${{ github.ref_name }}.zip \
-            artifacts/clawsec-cli-${{ github.ref_name }}.zip \
-            artifacts/clawsec-plugin-${{ github.ref_name }}.zip \
-            --clobber
+          # Delete existing draft release if any
+          gh release delete ${{ github.ref_name }} --yes 2>/dev/null || true
 
-          # Update the release body with the full release notes
-          gh release edit ${{ github.ref_name }} --notes "$(cat <<'EOF'
-          ## ClawSecurity ${{ github.ref_name }}
-
-          Security scanning, remediation, and monitoring platform for AI coding agents.
-
-          ---
-
-          ### 🖥️ Desktop App — ClawSec Guard
-
-          Real-time security monitoring daemon for AI coding assistants.
-
-          | Platform | File |
-          |----------|------|
-          | **Windows** | `.msi` installer or `.exe` setup |
-          | **macOS (Apple Silicon)** | `.dmg` disk image (M1/M2/M3) |
-          | **macOS (Intel)** | `.dmg` disk image (x86_64) |
-          | **Linux** | `.deb` package or `.AppImage` |
-
-          **Features:**
-          - Live I/O monitoring — captures stdin/stdout/stderr from AI agents
-          - Sensitive data detection — 26 patterns across 6 categories (API keys, secrets, PII)
-          - Real-time alerts — instant notifications when sensitive data is detected
-          - Process monitoring — track agent processes and resource usage
-          - System tray — runs quietly in background with tray icon
-          - Offline-first with cloud sync to ClawSecurity API
-
-          **Requirements:** Windows 10+ / macOS 12+ / Ubuntu 22.04+
-
-          ---
-
-          ### 🛡️ OpenClaw Skill
-
-          Install the ClawSecurity skill in your OpenClaw agent for security scanning from chat.
-
-          **Download:** `clawsec-skill-${{ github.ref_name }}.zip`
-
-          **Install:**
-          ```bash
-          # Via ClawHub
-          clawhub install clawsecurity
-
-          # Or manually
-          unzip clawsec-skill-${{ github.ref_name }}.zip -d ~/.openclaw/skills/clawsecurity
-          ```
-
-          **Commands:**
-          - `/clawsec-scan <path>` — Scan code for vulnerabilities
-          - `/clawsec-fix <finding-id>` — Generate a fix patch
-          - `/clawsec-report <scan-id>` — Generate a security report
-          - `/clawsec-monitor <text>` — Check for sensitive data leaks
-
-          ---
-
-          ### ⌨️ CLI
-
-          Command-line security scanner and fixer.
-
-          **Download:** `clawsec-cli-${{ github.ref_name }}.zip`
-
-          **Install:**
-          ```bash
-          npm install -g @clawsec/cli
-          ```
-
-          **Commands:**
-          ```bash
-          clawsec scan <path>       # Multi-engine security scan
-          clawsec fix <finding-id>  # Generate remediation patch
-          clawsec report <scan-id>  # Export security report
-          ```
-
-          ---
-
-          ### 🌐 Web App
-
-          Full-featured security dashboard at [clawsecurity.io](https://clawsecurity.io).
-
-          - Dashboard with security overview and scan history
-          - Scan detail with OWASP radar chart
-          - Fix preview with side-by-side diff viewer
-          - Real-time agent monitoring with terminal feed
-          - Billing and subscription management
-          - GitHub integration for auto-scan on push/PR
-
-          ---
-
-          ### 🔌 OpenClaw Plugin
-
-          Full plugin package for integrating ClawSecurity into the OpenClaw platform.
-
-          **Download:** `clawsec-plugin-${{ github.ref_name }}.zip`
-
-          Includes `openclaw.plugin.json` manifest, plugin entry point, and skill definitions.
-
-          ---
-
-          ### Getting Started
-
-          1. **Web:** Sign up at [clawsecurity.io](https://clawsecurity.io) with Google or GitHub
-          2. **Desktop:** Download the installer for your platform and sign in
-          3. **CLI:** Install via npm and set your API key: `export CLAWSEC_API_KEY=<your-key>`
-          4. **OpenClaw:** Install the skill and configure your API key in `openclaw.json`
-
-          ---
-
-          Full changelog: https://github.com/alt-research/clawsecurity/compare/main...${{ github.ref_name }}
-          EOF
-          )"
+          # Create release with all files
+          gh release create ${{ github.ref_name }} \
+            release/* \
+            --title "ClawSecurity ${{ github.ref_name }}" \
+            --generate-notes
