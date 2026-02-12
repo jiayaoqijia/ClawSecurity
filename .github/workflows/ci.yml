@@ -26,6 +26,63 @@ jobs:
       - run: pnpm build
       - run: pnpm test
 
+  package:
+    runs-on: ubuntu-latest
+    needs: check
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: false
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+
+      - name: Package CLI
+        run: |
+          mkdir -p dist/cli
+          cp -r packages/cli/src dist/cli/
+          cp packages/cli/package.json dist/cli/
+          cp packages/cli/tsconfig.json dist/cli/ 2>/dev/null || true
+          cd dist && zip -r ../clawsec-cli.zip cli/
+
+      - name: Package OpenClaw skill (ClawHub)
+        run: |
+          cd skills/clawsecurity
+          zip -r ../../clawsec-skill.zip .
+
+      - name: Package OpenClaw plugin
+        run: |
+          mkdir -p dist/plugin
+          cp openclaw.plugin.json dist/plugin/
+          cp packages/api/src/plugin.ts dist/plugin/
+          cp -r skills dist/plugin/
+          cd dist && zip -r ../clawsec-plugin.zip plugin/
+
+      - name: Upload CLI artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: cli
+          path: clawsec-cli.zip
+
+      - name: Upload OpenClaw skill artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: skill
+          path: clawsec-skill.zip
+
+      - name: Upload OpenClaw plugin artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: plugin
+          path: clawsec-plugin.zip
+
   docker:
     runs-on: ubuntu-latest
     needs: check
