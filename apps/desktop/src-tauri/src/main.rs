@@ -4,6 +4,7 @@ mod alert_pipeline;
 mod commands;
 mod db;
 mod event_bus;
+mod monitor_loop;
 mod network_inspector;
 mod output_monitor;
 mod proc_linux;
@@ -25,16 +26,17 @@ use tracing_subscriber::EnvFilter;
 
 /// Shared application state accessible from Tauri commands and background tasks.
 pub struct AppState {
-    pub db: Database,
+    pub db: Arc<Database>,
     pub watcher: Mutex<Option<watcher::FileWatcher>>,
     pub sync_engine: Mutex<sync::SyncEngine>,
     pub rule_manager: Mutex<rules::RuleManager>,
     pub event_bus: Arc<event_bus::EventBus>,
-    pub protection: Mutex<protection::ProtectionEngine>,
+    pub protection: Arc<Mutex<protection::ProtectionEngine>>,
     pub quarantine: Mutex<quarantine::Quarantine>,
     pub alert_pipeline: Mutex<alert_pipeline::AlertPipeline>,
     pub process_monitor: Mutex<process_monitor::ProcessMonitor>,
     pub network_inspector: Mutex<network_inspector::NetworkInspector>,
+    pub monitor_loop: Mutex<Option<monitor_loop::MonitorLoop>>,
 }
 
 fn main() {
@@ -55,16 +57,17 @@ fn main() {
     let network_inspector = network_inspector::NetworkInspector::new(Default::default());
 
     let state = AppState {
-        db,
+        db: Arc::new(db),
         watcher: Mutex::new(None),
         sync_engine: Mutex::new(sync_engine),
         rule_manager: Mutex::new(rule_manager),
         event_bus,
-        protection: Mutex::new(protection_engine),
+        protection: Arc::new(Mutex::new(protection_engine)),
         quarantine: Mutex::new(quarantine_engine),
         alert_pipeline: Mutex::new(alert_pipeline),
         process_monitor: Mutex::new(process_monitor),
         network_inspector: Mutex::new(network_inspector),
+        monitor_loop: Mutex::new(None),
     };
 
     tauri::Builder::default()

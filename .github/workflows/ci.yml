@@ -51,9 +51,11 @@ jobs:
           submodules: false
 
       - name: Install Railway CLI
-        run: |
-          curl -fsSL https://railway.com/install.sh | sh
-          echo "$HOME/.railway/bin" >> "$GITHUB_PATH"
+        uses: nick-fields/retry@v3
+        with:
+          timeout_minutes: 2
+          max_attempts: 3
+          command: npm install -g @railway/cli
 
       - name: Deploy API service
         env:

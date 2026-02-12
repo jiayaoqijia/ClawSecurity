@@ -1,8 +1,9 @@
 use crate::db::{FindingStats, LocalFinding, LocalAlert, LocalQuarantineEntry, StoredEvent, ActivityLogEntry, RuleVersion};
+use crate::monitor_loop::MonitorLoop;
 use crate::network_inspector::OutboundConnection;
 use crate::process_monitor::TrackedProcess;
-use crate::protection::ProtectionMode;
-use crate::watcher::{FileWatcher, WatchConfig};
+use crate::protection::{ProtectionMode, ProtectionStatus};
+use crate::watcher::{FileChangeKind, FileWatcher, WatchConfig};
 use crate::AppState;
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
@@ -69,8 +70,15 @@ pub async fn start_watching(
         ..Default::default()
     };
 
-    let watcher_result = FileWatcher::start(config, |event| {
-        tracing::info!("file changed: {:?}", event);
+    let bus = state.event_bus.clone();
+    let watcher_result = FileWatcher::start(config, move |event| {
+        let kind_str = match event.kind {
+            FileChangeKind::Created => "create",
+            FileChangeKind::Modified => "modified",
+            FileChangeKind::Deleted => "remove",
+            FileChangeKind::Renamed => "renamed",
+        };
+        MonitorLoop::on_file_change(&bus, &event.path.to_string_lossy(), kind_str);
     });
 
     let mut watcher_lock = state.watcher.lock().await;
@@ -208,22 +216,11 @@ pub fn get_stats(
 
 /// IPC: Get protection status.
 #[tauri::command]
-pub fn get_protection_status(
+pub async fn get_protection_status(
     state: State<'_, AppState>,
-) -> CommandResult<serde_json::Value> {
-    let mode = state
-        .db
-        .get_protection_state("mode")
-        .unwrap_or(None)
-        .unwrap_or_else(|| "disabled".to_string());
-    let status = serde_json::json!({
-        "mode": mode,
-        "monitors_running": [],
-        "started_at": null,
-        "events_today": 0,
-        "threats_blocked_today": 0,
-    });
-    CommandResult::ok(status)
+) -> Result<CommandResult<ProtectionStatus>, ()> {
+    let prot = state.protection.lock().await;
+    Ok(CommandResult::ok(prot.status()))
 }
 
 /// IPC: Set protection mode.
@@ -325,9 +322,18 @@ pub async fn run_full_scan(
 #[tauri::command]
 pub async fn start_monitoring(
     state: State<'_, AppState>,
+    app: tauri::AppHandle,
     watch_paths: Vec<String>,
     tracked_pids: Vec<u32>,
 ) -> Result<CommandResult<String>, ()> {
+    // Stop existing monitor loop if running
+    {
+        let mut loop_lock = state.monitor_loop.lock().await;
+        if let Some(existing) = loop_lock.take() {
+            existing.stop().await;
+        }
+    }
+
     // Update protection mode to active
     if let Err(e) = state.db.set_protection_state("mode", "active") {
         return Ok(CommandResult::err(e.to_string()));
@@ -363,15 +369,26 @@ pub async fn start_monitoring(
         prot.add_monitor("network_inspector".to_string());
     }
 
-    // Start file watcher if paths provided
+    // Start file watcher if paths provided, wiring events through the event bus
     if !watch_paths.is_empty() {
+        let event_bus_for_watcher = state.event_bus.clone();
         let config = WatchConfig {
             watch_paths: watch_paths.into_iter().map(PathBuf::from).collect(),
             ..Default::default()
         };
 
-        let watcher_result = FileWatcher::start(config, |event| {
-            tracing::info!("file changed: {:?}", event);
+        let watcher_result = FileWatcher::start(config, move |event| {
+            let kind_str = match event.kind {
+                FileChangeKind::Created => "create",
+                FileChangeKind::Modified => "modified",
+                FileChangeKind::Deleted => "remove",
+                FileChangeKind::Renamed => "renamed",
+            };
+            MonitorLoop::on_file_change(
+                &event_bus_for_watcher,
+                &event.path.to_string_lossy(),
+                kind_str,
+            );
         });
 
         let mut watcher_lock = state.watcher.lock().await;
@@ -387,6 +404,20 @@ pub async fn start_monitoring(
         }
     }
 
+    // Spawn the background monitor loop
+    let monitor = MonitorLoop::start(
+        tracked_pids,
+        state.event_bus.clone(),
+        state.db.clone(),
+        state.protection.clone(),
+        app,
+    );
+
+    {
+        let mut loop_lock = state.monitor_loop.lock().await;
+        *loop_lock = Some(monitor);
+    }
+
     Ok(CommandResult::ok("monitoring started".to_string()))
 }
 
@@ -395,6 +426,14 @@ pub async fn start_monitoring(
 pub async fn stop_monitoring(
     state: State<'_, AppState>,
 ) -> Result<CommandResult<String>, ()> {
+    // Stop monitor loop
+    {
+        let mut loop_lock = state.monitor_loop.lock().await;
+        if let Some(monitor) = loop_lock.take() {
+            monitor.stop().await;
+        }
+    }
+
     // Stop file watcher
     {
         let mut watcher_lock = state.watcher.lock().await;
