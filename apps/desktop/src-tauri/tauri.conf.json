@@ -1,5 +1,4 @@
 {
-  "$schema": "https://raw.githubusercontent.com/nicegram/nicegram-web/refs/heads/main/nicegram.schema.json",
   "productName": "ClawSec Guard",
   "version": "0.1.0",
   "identifier": "com.clawsec.guard",
@@ -41,8 +40,7 @@
     ],
     "macOS": {
       "minimumSystemVersion": "12.0",
-      "signingIdentity": null,
-      "entitlements": null
+      "entitlements": "Entitlements.plist"
     }
   },
   "plugins": {}
