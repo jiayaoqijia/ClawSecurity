@@ -104,15 +104,19 @@ jobs:
           - platform: ubuntu-22.04
             target: linux
             label: Linux
+            args: ""
           - platform: macos-latest
             target: macos-aarch64
             label: macOS (Apple Silicon)
-          - platform: macos-13
+            args: "--target aarch64-apple-darwin"
+          - platform: macos-latest
             target: macos-x86_64
             label: macOS (Intel)
+            args: "--target x86_64-apple-darwin"
           - platform: windows-latest
             target: windows
             label: Windows
+            args: ""
 
     runs-on: ${{ matrix.platform }}
     steps:
@@ -129,6 +133,8 @@ jobs:
 
       - name: Install Rust stable
         uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ startsWith(matrix.target, 'macos') && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
 
       - name: Rust cache
         uses: swatinem/rust-cache@v2
@@ -198,6 +204,8 @@ jobs:
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         with:
           projectPath: apps/desktop
+          tauriScript: pnpm tauri
+          args: ${{ matrix.args }}
           tagName: ${{ github.ref_name }}
           releaseName: "ClawSecurity ${{ github.ref_name }}"
           releaseBody: ""
