@@ -66,6 +66,7 @@ describe("Alerts", () => {
     render(<Alerts />);
     expect(screen.getByText("Suspicious process detected")).toBeInTheDocument();
     expect(screen.getByText("Acknowledge")).toBeInTheDocument();
+    expect(screen.getByText("Details")).toBeInTheDocument();
   });
 
   it("shows Acknowledged label for acknowledged alerts", () => {

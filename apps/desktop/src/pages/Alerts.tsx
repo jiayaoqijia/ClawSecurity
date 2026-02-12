@@ -94,6 +94,7 @@ function CountCard({ label, count, color, bg }: { label: string; count: number; 
 }
 
 function AlertCard({ alert, onAcknowledge }: { alert: LocalAlert; onAcknowledge: (id: string) => void }) {
+  const [expanded, setExpanded] = useState(false);
   const badgeColor = severityBadgeColors[alert.severity] ?? "bg-zinc-600 text-white";
   const time = new Date(alert.created_at).toLocaleString();
 
@@ -114,18 +115,75 @@ function AlertCard({ alert, onAcknowledge }: { alert: LocalAlert; onAcknowledge:
             {alert.action_taken && <span>Action: {alert.action_taken}</span>}
           </div>
         </div>
-        {!alert.acknowledged && (
+        <div className="flex shrink-0 items-center gap-2">
           <button
-            onClick={() => onAcknowledge(alert.id)}
-            className="shrink-0 rounded-md border border-zinc-700 px-2 py-1 text-xs text-zinc-300 hover:bg-zinc-800"
+            onClick={() => setExpanded(!expanded)}
+            className="rounded-md border border-zinc-700 px-2 py-1 text-xs text-zinc-300 hover:bg-zinc-800"
           >
-            Acknowledge
+            {expanded ? "Hide" : "Details"}
           </button>
-        )}
-        {alert.acknowledged && (
-          <span className="shrink-0 text-xs text-green-500">Acknowledged</span>
-        )}
+          {!alert.acknowledged && (
+            <button
+              onClick={() => onAcknowledge(alert.id)}
+              className="rounded-md border border-zinc-700 px-2 py-1 text-xs text-zinc-300 hover:bg-zinc-800"
+            >
+              Acknowledge
+            </button>
+          )}
+          {alert.acknowledged && (
+            <span className="text-xs text-green-500">Acknowledged</span>
+          )}
+        </div>
       </div>
+
+      {expanded && (
+        <div className="mt-3 border-t border-zinc-800 pt-3">
+          <div className="grid grid-cols-2 gap-2 text-xs">
+            {alert.description && (
+              <div className="col-span-2">
+                <span className="text-zinc-500">Description:</span>
+                <p className="mt-0.5 text-zinc-300">{alert.description}</p>
+              </div>
+            )}
+            {alert.pid !== null && (
+              <div>
+                <span className="text-zinc-500">PID:</span>{" "}
+                <span className="font-mono text-zinc-300">{alert.pid}</span>
+              </div>
+            )}
+            {alert.process_name && (
+              <div>
+                <span className="text-zinc-500">Process:</span>{" "}
+                <span className="text-zinc-300">{alert.process_name}</span>
+              </div>
+            )}
+            {alert.file_path && (
+              <div className="col-span-2">
+                <span className="text-zinc-500">File:</span>{" "}
+                <span className="font-mono text-zinc-300">{alert.file_path}</span>
+              </div>
+            )}
+            {alert.remote_addr && (
+              <div>
+                <span className="text-zinc-500">Remote:</span>{" "}
+                <span className="font-mono text-zinc-300">{alert.remote_addr}</span>
+              </div>
+            )}
+            {alert.risk_score !== null && (
+              <div>
+                <span className="text-zinc-500">Risk Score:</span>{" "}
+                <span className={`font-medium ${alert.risk_score >= 0.8 ? "text-red-400" : alert.risk_score >= 0.5 ? "text-orange-400" : "text-green-400"}`}>
+                  {alert.risk_score.toFixed(2)}
+                </span>
+              </div>
+            )}
+            <div>
+              <span className="text-zinc-500">Event Type:</span>{" "}
+              <span className="text-zinc-300">{alert.event_type}</span>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

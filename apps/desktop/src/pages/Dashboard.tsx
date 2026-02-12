@@ -1,6 +1,7 @@
 import { useAppStore } from "@/lib/store";
 import { SecurityScore } from "@/components/SecurityScore";
 import { SeverityBadge } from "@/components/SeverityBadge";
+import { ProtectionBadge } from "@/components/ProtectionBadge";
 
 /** Compute a 0-100 security score from finding stats. */
 function computeScore(stats: { critical: number; high: number; medium: number; low: number }): number {
@@ -17,6 +18,7 @@ export function Dashboard() {
   const subscription = useAppStore((s) => s.subscription);
   const usage = useAppStore((s) => s.usage);
   const alertStats = useAppStore((s) => s.alertStats);
+  const protectionStatus = useAppStore((s) => s.protectionStatus);
   const score = computeScore(stats);
 
   const recentFindings = findings.filter((f) => !f.dismissed).slice(0, 5);
@@ -76,20 +78,34 @@ export function Dashboard() {
         />
       </div>
 
-      {/* Active Alerts */}
-      <div className="rounded-lg border border-zinc-800 bg-zinc-900 p-4">
-        <div className="flex items-center justify-between">
-          <div>
-            <p className="text-xs text-zinc-400">Active Alerts</p>
-            <p className="mt-1 text-2xl font-bold text-zinc-100">
-              {alertStats ? alertStats.open : 0}
-            </p>
+      {/* Protection + Alerts row */}
+      <div className="grid grid-cols-3 gap-4">
+        <div className="rounded-lg border border-zinc-800 bg-zinc-900 p-4">
+          <p className="text-xs text-zinc-400">Protection Status</p>
+          <div className="mt-2">
+            <ProtectionBadge mode={protectionStatus.mode} />
           </div>
-          {alertStats && alertStats.critical > 0 && (
-            <span className="rounded-full bg-red-600 px-2 py-0.5 text-xs font-semibold text-white">
-              {alertStats.critical} critical
-            </span>
-          )}
+        </div>
+        <div className="rounded-lg border border-zinc-800 bg-zinc-900 p-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-xs text-zinc-400">Active Alerts</p>
+              <p className="mt-1 text-2xl font-bold text-zinc-100">
+                {alertStats ? alertStats.open : 0}
+              </p>
+            </div>
+            {alertStats && alertStats.critical > 0 && (
+              <span className="rounded-full bg-red-600 px-2 py-0.5 text-xs font-semibold text-white">
+                {alertStats.critical} critical
+              </span>
+            )}
+          </div>
+        </div>
+        <div className="rounded-lg border border-zinc-800 bg-zinc-900 p-4">
+          <p className="text-xs text-zinc-400">Threats Blocked Today</p>
+          <p className="mt-1 text-2xl font-bold text-red-400">
+            {protectionStatus.threats_blocked_today}
+          </p>
         </div>
       </div>
 
