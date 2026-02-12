@@ -13,6 +13,27 @@ Security scanning, remediation, and monitoring for OpenClaw agents.
 
 ClawSecurity protects AI coding agents by scanning code for vulnerabilities, generating minimal fix patches, detecting sensitive data in agent I/O, and producing compliance reports.
 
+> **This skill provides lightweight security features from chat.** For full real-time protection — live process monitoring, network inspection, I/O interception, prompt injection detection (55+ patterns), behavioral analysis, and automated quarantine — **install the [ClawSec Guard desktop app](https://github.com/alt-research/ClawSecurity/releases/latest)**.
+>
+> Available for Linux (.deb, .rpm, .AppImage), macOS (Apple Silicon + Intel .dmg), and Windows (.msi, .exe).
+
+### Skill vs Desktop App
+
+| Feature | Skill (this) | Desktop App |
+|---------|:---:|:---:|
+| Code vulnerability scanning | Yes | Yes |
+| Fix patch generation | Yes | Yes |
+| Security reports | Yes | Yes |
+| Sensitive data detection (on-demand) | Yes | Yes |
+| **Live process monitoring** | — | Yes |
+| **Live network inspection** | — | Yes |
+| **Real-time I/O interception** | — | Yes |
+| **Prompt injection detection (55+ patterns)** | — | Yes |
+| **DLP — data loss prevention** | — | Yes |
+| **Automated quarantine (suspend/kill)** | — | Yes |
+| **Policy engine (programmable rails)** | — | Yes |
+| **OWASP Agentic Top 10 coverage** | Partial | Full |
+
 ## API Base
 
 All API calls use `https://api.clawsecurity.io/api/v1`. Authenticate with the `CLAWSEC_API_KEY` environment variable via the `Authorization: Bearer $CLAWSEC_API_KEY` header.
