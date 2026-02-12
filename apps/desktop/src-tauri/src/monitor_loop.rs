@@ -317,41 +317,51 @@ impl MonitorLoop {
         event_bus: &EventBus,
         offsets: &mut HashMap<(u32, u8), u64>,
     ) {
-        for &ppid in tracked_pids {
-            let children = match crate::proc_linux::get_children(ppid) {
-                Ok(c) => c,
-                Err(_) => continue,
-            };
+        // /proc/{pid}/fd/ is Linux-only; skip on other platforms
+        #[cfg(not(target_os = "linux"))]
+        {
+            let _ = (tracked_pids, output_mon, event_bus, offsets);
+            return;
+        }
 
-            for child in children {
-                // Check stdout (fd 1) and stderr (fd 2)
-                for fd in [1u8, 2u8] {
-                    let fd_path = format!("/proc/{}/fd/{}", child.pid, fd);
-                    let current_offset = offsets.entry((child.pid, fd)).or_insert(0);
+        #[cfg(target_os = "linux")]
+        {
+            for &ppid in tracked_pids {
+                let children = match crate::proc_linux::get_children(ppid) {
+                    Ok(c) => c,
+                    Err(_) => continue,
+                };
 
-                    let content = match std::fs::read(&fd_path) {
-                        Ok(bytes) => bytes,
-                        Err(_) => continue,
-                    };
+                for child in children {
+                    // Check stdout (fd 1) and stderr (fd 2)
+                    for fd in [1u8, 2u8] {
+                        let fd_path = format!("/proc/{}/fd/{}", child.pid, fd);
+                        let current_offset = offsets.entry((child.pid, fd)).or_insert(0);
 
-                    let len = content.len() as u64;
-                    if len <= *current_offset {
-                        continue;
-                    }
+                        let content = match std::fs::read(&fd_path) {
+                            Ok(bytes) => bytes,
+                            Err(_) => continue,
+                        };
 
-                    let new_bytes = &content[*current_offset as usize..];
-                    *current_offset = len;
-
-                    let text = String::from_utf8_lossy(new_bytes);
-                    for line in text.lines() {
-                        if line.trim().is_empty() {
+                        let len = content.len() as u64;
+                        if len <= *current_offset {
                             continue;
                         }
-                        let threats =
-                            output_mon.analyze_line(line, child.pid, &child.name);
-                        for threat in threats {
-                            let event = OutputMonitor::threat_to_event(&threat);
-                            let _ = event_bus.publish(event);
+
+                        let new_bytes = &content[*current_offset as usize..];
+                        *current_offset = len;
+
+                        let text = String::from_utf8_lossy(new_bytes);
+                        for line in text.lines() {
+                            if line.trim().is_empty() {
+                                continue;
+                            }
+                            let threats =
+                                output_mon.analyze_line(line, child.pid, &child.name);
+                            for threat in threats {
+                                let event = OutputMonitor::threat_to_event(&threat);
+                                let _ = event_bus.publish(event);
+                            }
                         }
                     }
                 }
