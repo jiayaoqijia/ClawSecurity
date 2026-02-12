@@ -1,11 +1,18 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod alert_pipeline;
 mod commands;
 mod db;
+mod event_bus;
 mod network_inspector;
+mod output_monitor;
+mod proc_linux;
 mod process_monitor;
+mod protection;
+mod quarantine;
 mod rules;
 mod scanner;
+mod secret_detector;
 mod skill_scanner;
 mod sync;
 mod tray;
@@ -22,6 +29,12 @@ pub struct AppState {
     pub watcher: Mutex<Option<watcher::FileWatcher>>,
     pub sync_engine: Mutex<sync::SyncEngine>,
     pub rule_manager: Mutex<rules::RuleManager>,
+    pub event_bus: Arc<event_bus::EventBus>,
+    pub protection: Mutex<protection::ProtectionEngine>,
+    pub quarantine: Mutex<quarantine::Quarantine>,
+    pub alert_pipeline: Mutex<alert_pipeline::AlertPipeline>,
+    pub process_monitor: Mutex<process_monitor::ProcessMonitor>,
+    pub network_inspector: Mutex<network_inspector::NetworkInspector>,
 }
 
 fn main() {
@@ -34,13 +47,25 @@ fn main() {
 
     let sync_engine = sync::SyncEngine::new(None);
     let rule_manager = rules::RuleManager::new(None);
+    let event_bus = Arc::new(event_bus::EventBus::new(256));
+    let protection_engine = protection::ProtectionEngine::new(event_bus.clone());
+    let quarantine_engine = quarantine::Quarantine::new();
+    let alert_pipeline = alert_pipeline::AlertPipeline::new();
+    let process_monitor = process_monitor::ProcessMonitor::new(Default::default());
+    let network_inspector = network_inspector::NetworkInspector::new(Default::default());
 
-    let state = Arc::new(AppState {
+    let state = AppState {
         db,
         watcher: Mutex::new(None),
         sync_engine: Mutex::new(sync_engine),
         rule_manager: Mutex::new(rule_manager),
-    });
+        event_bus,
+        protection: Mutex::new(protection_engine),
+        quarantine: Mutex::new(quarantine_engine),
+        alert_pipeline: Mutex::new(alert_pipeline),
+        process_monitor: Mutex::new(process_monitor),
+        network_inspector: Mutex::new(network_inspector),
+    };
 
     tauri::Builder::default()
         .plugin(tauri_plugin_shell::init())
@@ -61,6 +86,20 @@ fn main() {
             commands::update_rules,
             commands::get_rule_versions,
             commands::get_stats,
+            commands::get_protection_status,
+            commands::set_protection_mode,
+            commands::get_local_alerts,
+            commands::acknowledge_local_alert,
+            commands::get_quarantine_log_cmd,
+            commands::get_live_events,
+            commands::run_full_scan,
+            commands::start_monitoring,
+            commands::stop_monitoring,
+            commands::release_quarantined,
+            commands::kill_quarantined,
+            commands::get_tracked_processes,
+            commands::get_network_connections,
+            commands::get_scan_progress,
         ])
         .run(tauri::generate_context!())
         .expect("error running ClawSec Guard");

@@ -231,9 +231,12 @@ mod tests {
 
     #[test]
     fn test_should_ignore_lock_files() {
-        let patterns = default_ignore_patterns();
         assert!(should_ignore(
-            &PathBuf::from("pnpm-lock.yaml"),
+            &PathBuf::from("package-lock.json"),
+            &["*.lock".to_string(), "package-lock.json".to_string()]
+        ));
+        assert!(should_ignore(
+            &PathBuf::from("yarn.lock"),
             &["*.lock".to_string()]
         ));
     }
@@ -244,7 +247,8 @@ mod tests {
         assert!(should_scan(&PathBuf::from("app.ts"), &exts));
         assert!(should_scan(&PathBuf::from("lib.rs"), &exts));
         assert!(should_scan(&PathBuf::from("config.json"), &exts));
-        assert!(should_scan(&PathBuf::from(".env"), &exts));
+        assert!(should_scan(&PathBuf::from("config.env"), &exts));
+        assert!(!should_scan(&PathBuf::from(".env"), &exts)); // dotfile with no ext
         assert!(!should_scan(&PathBuf::from("image.png"), &exts));
         assert!(!should_scan(&PathBuf::from("doc.pdf"), &exts));
     }

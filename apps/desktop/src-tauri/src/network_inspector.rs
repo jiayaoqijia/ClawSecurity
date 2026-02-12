@@ -151,17 +151,56 @@ impl NetworkInspector {
 
     /// Get current outbound connections for tracked PIDs.
     pub fn list_connections(&self) -> Result<Vec<OutboundConnection>, NetworkError> {
-        // TODO: Implement platform-specific connection listing
-        //
-        // Linux: parse /proc/net/tcp and /proc/net/tcp6
-        //   - Map inodes to PIDs via /proc/[pid]/fd
-        //   - Decode hex addresses and ports
-        //
-        // macOS: use `lsof -i -n -P` or NetworkExtension framework
-        //   - Filter by tracked PIDs
-        //
-        // Alternative: use netstat2 crate for cross-platform support
-        Ok(vec![])
+        let tcp_entries = crate::proc_linux::get_tcp_connections()
+            .map_err(|e| NetworkError::Io(std::io::Error::new(std::io::ErrorKind::Other, e.to_string())))?;
+
+        let now = chrono::Utc::now().to_rfc3339();
+        let mut connections = Vec::new();
+
+        for entry in &tcp_entries {
+            // Skip listening sockets and localhost
+            if entry.state == 0x0A || entry.remote_addr == "0.0.0.0" || entry.remote_addr == "127.0.0.1" {
+                continue;
+            }
+
+            // Map inode to PID
+            let pid = crate::proc_linux::map_inode_to_pid(entry.inode).unwrap_or(0);
+
+            // Filter by tracked PIDs if configured
+            if !self.config.tracked_pids.is_empty() && !self.config.tracked_pids.contains(&pid) {
+                continue;
+            }
+
+            let process_name = crate::proc_linux::get_cmdline(pid)
+                .unwrap_or_else(|_| "unknown".to_string());
+
+            let state = match entry.state {
+                0x01 => ConnectionState::Established,
+                0x02 => ConnectionState::SynSent,
+                0x03 => ConnectionState::SynReceived,
+                0x04 => ConnectionState::FinWait,
+                0x08 => ConnectionState::CloseWait,
+                0x07 => ConnectionState::Closed,
+                0x0A => ConnectionState::Listen,
+                _ => ConnectionState::Unknown,
+            };
+
+            connections.push(OutboundConnection {
+                pid,
+                process_name,
+                local_addr: entry.local_addr.clone(),
+                local_port: entry.local_port,
+                remote_addr: entry.remote_addr.clone(),
+                remote_port: entry.remote_port,
+                protocol: ConnectionProtocol::Tcp,
+                state,
+                bytes_sent: None,
+                bytes_received: None,
+                timestamp: now.clone(),
+            });
+        }
+
+        Ok(connections)
     }
 
     /// Detect anomalies in current and historical connections.

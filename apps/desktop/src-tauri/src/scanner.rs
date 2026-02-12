@@ -96,15 +96,19 @@ impl Scanner {
         Scanner { config }
     }
 
-    /// Check if semgrep is available.
+    /// Check if semgrep is available by running `semgrep --version`.
     pub fn check_semgrep(&self) -> Result<String, ScannerError> {
-        // TODO: Run `semgrep --version` and parse output
-        //
-        // Use tokio::process::Command to run:
-        //   semgrep --version
-        // Parse stdout for version string
-        // Return SemgrepNotFound if exit code != 0
-        Err(ScannerError::SemgrepNotFound)
+        let output = std::process::Command::new(&self.config.semgrep_path)
+            .arg("--version")
+            .output()
+            .map_err(|_| ScannerError::SemgrepNotFound)?;
+
+        if !output.status.success() {
+            return Err(ScannerError::SemgrepNotFound);
+        }
+
+        let version = String::from_utf8_lossy(&output.stdout).trim().to_string();
+        Ok(version)
     }
 
     /// Scan a single file with custom rules.
@@ -120,27 +124,46 @@ impl Scanner {
     /// Run semgrep against a target path.
     async fn scan_target(&self, target: &str) -> Result<ScanResult, ScannerError> {
         let start = std::time::Instant::now();
+        let args = self.build_args(target);
+        let timeout_duration = std::time::Duration::from_secs(self.config.timeout_secs);
 
-        // TODO: Implement actual semgrep execution
-        //
-        // Build command:
-        //   semgrep --json --config <rules_dir> --config <rule_pack> --timeout <secs> <target>
-        //
-        // For each custom_rules_dir:
-        //   args.extend(["--config", dir.to_str()])
-        // For each rule_pack:
-        //   args.extend(["--config", pack])
-        //
-        // Parse SemgrepOutput from stdout JSON
-        // Truncate findings to max_findings
-        // Handle timeout via tokio::time::timeout
+        let child = tokio::process::Command::new(&self.config.semgrep_path)
+            .args(&args)
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::piped())
+            .spawn()
+            .map_err(|_| ScannerError::SemgrepNotFound)?;
+
+        let output = match tokio::time::timeout(timeout_duration, child.wait_with_output()).await {
+            Ok(result) => result?,
+            Err(_) => return Err(ScannerError::Timeout(self.config.timeout_secs)),
+        };
 
         let duration = start.elapsed();
 
+        // Semgrep returns exit code 1 when findings are present, which is not an error.
+        // Exit code 2+ indicates actual failures.
+        if !output.status.success() && output.status.code() != Some(1) {
+            let stderr = String::from_utf8_lossy(&output.stderr);
+            return Err(ScannerError::ScanFailed(stderr.to_string()));
+        }
+
+        let stdout = &output.stdout;
+        let semgrep_output: SemgrepOutput = serde_json::from_slice(stdout)?;
+
+        let mut findings = semgrep_output.results;
+        findings.truncate(self.config.max_findings);
+
+        let errors: Vec<String> = semgrep_output
+            .errors
+            .iter()
+            .filter_map(|e| e.get("message").and_then(|m| m.as_str()).map(String::from))
+            .collect();
+
         Ok(ScanResult {
             target: target.to_string(),
-            findings: vec![],
-            errors: vec![],
+            findings,
+            errors,
             duration_ms: duration.as_millis() as u64,
         })
     }

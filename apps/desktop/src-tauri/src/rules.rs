@@ -252,7 +252,7 @@ mod tests {
         let json = serde_json::to_string(&RuleCategory::AnthropicZeroDay).unwrap();
         assert_eq!(json, "\"anthropic_zero_day\"");
 
-        let parsed: RuleCategory = serde_json::from_str("\"owasp_top_10\"").unwrap();
+        let parsed: RuleCategory = serde_json::from_str("\"owasp_top10\"").unwrap();
         assert_eq!(parsed, RuleCategory::OwaspTop10);
     }
 

@@ -3,8 +3,11 @@ import { useAppStore, type Page } from "@/lib/store";
 
 const navItems: { page: Page; label: string; icon: string }[] = [
   { page: "dashboard", label: "Dashboard", icon: "\u2302" },
+  { page: "monitor", label: "Monitor", icon: "\u25C9" },
+  { page: "alerts", label: "Alerts", icon: "\u26A1" },
   { page: "findings", label: "Findings", icon: "\u26A0" },
   { page: "activity", label: "Activity", icon: "\u2691" },
+  { page: "quarantine", label: "Quarantine", icon: "\u2718" },
   { page: "rules", label: "Rules", icon: "\u2699" },
   { page: "settings", label: "Settings", icon: "\u2630" },
 ];

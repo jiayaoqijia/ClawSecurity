@@ -4,6 +4,12 @@ import type {
   ActivityLogEntry,
   RuleVersion,
   FindingStats,
+  ProtectionStatus,
+  LocalAlert,
+  QuarantineEntryLocal,
+  StoredEvent,
+  TrackedProcess,
+  OutboundConnection,
 } from "./api";
 import type { SubscriptionSummary, UsageSummary } from "@clawsec/shared";
 
@@ -18,7 +24,7 @@ export interface AlertData {
 }
 
 /** Available pages in the desktop app. */
-export type Page = "dashboard" | "findings" | "activity" | "settings" | "rules";
+export type Page = "dashboard" | "monitor" | "alerts" | "findings" | "activity" | "quarantine" | "rules" | "settings";
 
 /** Severity filter options. */
 export type SeverityFilter = "all" | "critical" | "high" | "medium" | "low";
@@ -96,6 +102,20 @@ export interface AppState {
   // Scanning
   isScanning: boolean;
   setIsScanning: (scanning: boolean) => void;
+
+  // Protection / Monitor
+  protectionStatus: ProtectionStatus;
+  setProtectionStatus: (s: ProtectionStatus) => void;
+  localAlerts: LocalAlert[];
+  setLocalAlerts: (a: LocalAlert[]) => void;
+  quarantineLog: QuarantineEntryLocal[];
+  setQuarantineLog: (q: QuarantineEntryLocal[]) => void;
+  liveEvents: StoredEvent[];
+  setLiveEvents: (e: StoredEvent[]) => void;
+  trackedProcesses: TrackedProcess[];
+  setTrackedProcesses: (p: TrackedProcess[]) => void;
+  networkConnections: OutboundConnection[];
+  setNetworkConnections: (c: OutboundConnection[]) => void;
 }
 
 const defaultStats: FindingStats = {
@@ -180,6 +200,20 @@ export const useAppStore = create<AppState>((set) => ({
   // Scanning
   isScanning: false,
   setIsScanning: (isScanning) => set({ isScanning }),
+
+  // Protection / Monitor
+  protectionStatus: { mode: "disabled", monitors_running: [], started_at: null, events_today: 0, threats_blocked_today: 0 },
+  setProtectionStatus: (protectionStatus) => set({ protectionStatus }),
+  localAlerts: [],
+  setLocalAlerts: (localAlerts) => set({ localAlerts }),
+  quarantineLog: [],
+  setQuarantineLog: (quarantineLog) => set({ quarantineLog }),
+  liveEvents: [],
+  setLiveEvents: (liveEvents) => set({ liveEvents }),
+  trackedProcesses: [],
+  setTrackedProcesses: (trackedProcesses) => set({ trackedProcesses }),
+  networkConnections: [],
+  setNetworkConnections: (networkConnections) => set({ networkConnections }),
 }));
 
 /** Get filtered findings from the store. */

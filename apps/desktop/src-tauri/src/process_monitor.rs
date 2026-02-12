@@ -21,6 +21,8 @@ const DANGEROUS_PATTERNS: &[(&str, f64, &str)] = &[
     ("curl | bash", 0.85, "Remote code execution via pipe"),
     ("curl | sh", 0.85, "Remote code execution via pipe"),
     ("wget | bash", 0.85, "Remote code execution via pipe"),
+    ("| bash", 0.85, "Piped execution via bash"),
+    ("| sh", 0.8, "Piped execution via sh"),
     ("chmod 777", 0.7, "World-writable permissions"),
     ("chmod -R 777", 0.8, "Recursive world-writable permissions"),
     ("dd if=/dev", 0.75, "Raw disk write"),
@@ -123,17 +125,29 @@ impl ProcessMonitor {
     /// List child processes of tracked parent PIDs.
     /// Platform-specific: reads /proc on Linux, uses sysctl on macOS.
     pub fn list_children(&self) -> Result<Vec<TrackedProcess>, ProcessMonitorError> {
-        // TODO: Implement platform-specific process listing
-        //
-        // Linux: read /proc/[pid]/stat for each process, filter by ppid
-        //   - Parse /proc/[pid]/cmdline for command
-        //   - Parse /proc/[pid]/status for memory
-        //   - Parse /proc/[pid]/stat for CPU time
-        //
-        // macOS: use sysctl KERN_PROC to get process list
-        //   - Filter by parent PID
-        //   - Use libproc for additional details
-        Ok(vec![])
+        let mut children = Vec::new();
+        for &ppid in &self.config.tracked_parent_pids {
+            match crate::proc_linux::get_children(ppid) {
+                Ok(procs) => {
+                    for p in procs {
+                        children.push(TrackedProcess {
+                            pid: p.pid,
+                            ppid: Some(p.ppid),
+                            name: p.name,
+                            cmdline: p.cmdline,
+                            exe_path: p.exe_path,
+                            start_time: None,
+                            cpu_usage: None,
+                            memory_bytes: None,
+                        });
+                    }
+                }
+                Err(e) => {
+                    warn!("failed to list children of pid {ppid}: {e}");
+                }
+            }
+        }
+        Ok(children)
     }
 
     /// Scan all tracked child processes for dangerous operations.

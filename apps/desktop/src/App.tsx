@@ -2,8 +2,11 @@ import { useEffect } from "react";
 import { useAppStore } from "@/lib/store";
 import { Layout } from "@/components/Layout";
 import { Dashboard } from "@/pages/Dashboard";
+import { Monitor } from "@/pages/Monitor";
+import { Alerts } from "@/pages/Alerts";
 import { Findings } from "@/pages/Findings";
 import { Activity } from "@/pages/Activity";
+import { Quarantine } from "@/pages/Quarantine";
 import { Settings } from "@/pages/Settings";
 import { Rules } from "@/pages/Rules";
 import { getFindings, getActivity, getStats, getRules } from "@/lib/api";
@@ -14,10 +17,16 @@ function PageRouter() {
   switch (page) {
     case "dashboard":
       return <Dashboard />;
+    case "monitor":
+      return <Monitor />;
+    case "alerts":
+      return <Alerts />;
     case "findings":
       return <Findings />;
     case "activity":
       return <Activity />;
+    case "quarantine":
+      return <Quarantine />;
     case "settings":
       return <Settings />;
     case "rules":

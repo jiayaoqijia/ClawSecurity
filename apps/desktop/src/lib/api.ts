@@ -161,3 +161,165 @@ export async function getSubscription(): Promise<{
     "get_subscription",
   );
 }
+
+/** Protection status from Rust backend. */
+export interface ProtectionStatus {
+  mode: string;
+  monitors_running: string[];
+  started_at: string | null;
+  events_today: number;
+  threats_blocked_today: number;
+}
+
+/** A local alert from SQLite. */
+export interface LocalAlert {
+  id: string;
+  event_type: string;
+  severity: string;
+  source: string;
+  title: string;
+  description: string | null;
+  pid: number | null;
+  process_name: string | null;
+  file_path: string | null;
+  remote_addr: string | null;
+  risk_score: number | null;
+  action_taken: string | null;
+  acknowledged: boolean;
+  created_at: string;
+}
+
+/** A quarantine log entry. */
+export interface QuarantineEntryLocal {
+  id: number;
+  pid: number;
+  process_name: string;
+  cmdline: string;
+  reason: string;
+  action: string;
+  timestamp: string;
+  released: boolean;
+}
+
+/** A stored monitor event. */
+export interface StoredEvent {
+  id: number;
+  event_json: string;
+  severity: string;
+  source: string;
+  created_at: string;
+}
+
+/** Get the current protection status. */
+export async function getProtectionStatus(): Promise<ProtectionStatus> {
+  return invoke<ProtectionStatus>("get_protection_status");
+}
+
+/** Set the protection mode. */
+export async function setProtectionMode(mode: string): Promise<string> {
+  return invoke<string>("set_protection_mode", { mode });
+}
+
+/** Get local alerts from the database. */
+export async function getLocalAlerts(limit?: number, severity?: string): Promise<LocalAlert[]> {
+  return invoke<LocalAlert[]>("get_local_alerts", { limit: limit ?? 100, severity: severity ?? null });
+}
+
+/** Acknowledge a local alert. */
+export async function acknowledgeLocalAlert(alertId: string): Promise<string> {
+  return invoke<string>("acknowledge_local_alert", { alertId });
+}
+
+/** Get quarantine log entries. */
+export async function getQuarantineLogLocal(limit?: number): Promise<QuarantineEntryLocal[]> {
+  return invoke<QuarantineEntryLocal[]>("get_quarantine_log_cmd", { limit: limit ?? 50 });
+}
+
+/** Get live monitor events. */
+export async function getLiveEvents(limit?: number): Promise<StoredEvent[]> {
+  return invoke<StoredEvent[]>("get_live_events", { limit: limit ?? 200 });
+}
+
+/** A tracked process entry. */
+export interface TrackedProcess {
+  pid: number;
+  name: string;
+  cmdline: string;
+  risk_score: number;
+  status: string;
+  started_at: string;
+}
+
+/** An outbound network connection. */
+export interface OutboundConnection {
+  remote_addr: string;
+  port: number;
+  protocol: string;
+  bytes_sent: number;
+  bytes_received: number;
+  risk_score: number;
+  pid: number | null;
+  process_name: string | null;
+}
+
+/** A monitor event from the event bus. */
+export interface MonitorEvent {
+  id: number;
+  event_type: string;
+  severity: string;
+  source: string;
+  description: string;
+  timestamp: string;
+  pid: number | null;
+  process_name: string | null;
+}
+
+/** Scan progress status. */
+export interface ScanProgress {
+  scan_id: string;
+  status: string;
+  progress: number;
+  findings_count: number;
+  started_at: string;
+  completed_at: string | null;
+}
+
+/** Start monitoring with specified paths and PIDs. */
+export async function startMonitoring(watchPaths: string[], trackedPids: number[]): Promise<string> {
+  return invoke<string>("start_monitoring", { watchPaths, trackedPids });
+}
+
+/** Stop all monitoring. */
+export async function stopMonitoring(): Promise<string> {
+  return invoke<string>("stop_monitoring");
+}
+
+/** Release a quarantined process. */
+export async function releaseQuarantined(entryId: number): Promise<string> {
+  return invoke<string>("release_quarantined", { entryId });
+}
+
+/** Kill a quarantined process. */
+export async function killQuarantined(entryId: number): Promise<string> {
+  return invoke<string>("kill_quarantined", { entryId });
+}
+
+/** Get tracked processes. */
+export async function getTrackedProcesses(): Promise<TrackedProcess[]> {
+  return invoke<TrackedProcess[]>("get_tracked_processes");
+}
+
+/** Get outbound network connections. */
+export async function getNetworkConnections(): Promise<OutboundConnection[]> {
+  return invoke<OutboundConnection[]>("get_network_connections");
+}
+
+/** Run a full security scan on a target path. */
+export async function runFullScan(targetPath: string): Promise<string> {
+  return invoke<string>("run_full_scan", { targetPath });
+}
+
+/** Get scan progress by ID. */
+export async function getScanProgress(scanId: string): Promise<ScanProgress> {
+  return invoke<ScanProgress>("get_scan_progress", { scanId });
+}

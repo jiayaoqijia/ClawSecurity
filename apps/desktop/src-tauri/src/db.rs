@@ -2,6 +2,7 @@ use chrono::{DateTime, Utc};
 use rusqlite::{params, Connection, Result as SqlResult};
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
+use std::sync::Mutex;
 use thiserror::Error;
 
 #[derive(Error, Debug)]
@@ -12,6 +13,8 @@ pub enum DbError {
     NotFound(String),
     #[error("database path error: {0}")]
     PathError(String),
+    #[error("lock poisoned")]
+    LockPoisoned,
 }
 
 /// Severity levels matching the cloud `@clawsec/shared` types.
@@ -146,6 +149,75 @@ pub struct InsertActivity {
     pub blocked: bool,
 }
 
+/// A local alert stored in SQLite.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct LocalAlert {
+    pub id: String,
+    pub event_type: String,
+    pub severity: String,
+    pub source: String,
+    pub title: String,
+    pub description: Option<String>,
+    pub pid: Option<i32>,
+    pub process_name: Option<String>,
+    pub file_path: Option<String>,
+    pub remote_addr: Option<String>,
+    pub risk_score: Option<f64>,
+    pub action_taken: Option<String>,
+    pub acknowledged: bool,
+    pub created_at: String,
+}
+
+/// A quarantine log entry.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct LocalQuarantineEntry {
+    pub id: i64,
+    pub pid: i32,
+    pub process_name: String,
+    pub cmdline: String,
+    pub reason: String,
+    pub action: String,
+    pub timestamp: String,
+    pub released: bool,
+}
+
+/// Input for inserting an alert.
+#[derive(Debug, Clone)]
+pub struct InsertAlert {
+    pub id: String,
+    pub event_type: String,
+    pub severity: String,
+    pub source: String,
+    pub title: String,
+    pub description: Option<String>,
+    pub pid: Option<i32>,
+    pub process_name: Option<String>,
+    pub file_path: Option<String>,
+    pub remote_addr: Option<String>,
+    pub risk_score: Option<f64>,
+    pub action_taken: Option<String>,
+}
+
+/// Input for inserting a quarantine entry.
+#[derive(Debug, Clone)]
+pub struct InsertQuarantine {
+    pub pid: i32,
+    pub process_name: String,
+    pub cmdline: String,
+    pub reason: String,
+    pub action: String,
+}
+
+/// A stored monitor event.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct StoredEvent {
+    pub id: i64,
+    pub event_json: String,
+    pub severity: String,
+    pub source: String,
+    pub created_at: String,
+}
+
 /// Aggregate finding counts by severity.
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct FindingStats {
@@ -158,11 +230,16 @@ pub struct FindingStats {
 }
 
 /// SQLite database wrapper for offline-first local storage.
+/// Uses Mutex for thread safety since rusqlite::Connection is not Send+Sync.
 pub struct Database {
-    conn: Connection,
+    conn: Mutex<Connection>,
 }
 
 impl Database {
+    fn lock(&self) -> Result<std::sync::MutexGuard<'_, Connection>, DbError> {
+        self.conn.lock().map_err(|_| DbError::LockPoisoned)
+    }
+
     /// Open or create the SQLite database. Uses the default app data path if `path` is None.
     pub fn new(path: Option<PathBuf>) -> Result<Self, DbError> {
         let db_path = match path {
@@ -173,28 +250,28 @@ impl Database {
             }
         };
 
-        // Ensure parent directory exists
         if let Some(parent) = db_path.parent() {
             std::fs::create_dir_all(parent).map_err(|e| DbError::PathError(e.to_string()))?;
         }
 
         let conn = Connection::open(&db_path)?;
         conn.execute_batch("PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON;")?;
-        Ok(Database { conn })
+        Ok(Database { conn: Mutex::new(conn) })
     }
 
     /// Create an in-memory database (for testing).
     pub fn in_memory() -> Result<Self, DbError> {
         let conn = Connection::open_in_memory()?;
         conn.execute_batch("PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON;")?;
-        let db = Database { conn };
+        let db = Database { conn: Mutex::new(conn) };
         db.migrate()?;
         Ok(db)
     }
 
     /// Run schema migrations.
     pub fn migrate(&self) -> Result<(), DbError> {
-        self.conn.execute_batch(
+        let conn = self.lock()?;
+        conn.execute_batch(
             "
             CREATE TABLE IF NOT EXISTS local_findings (
                 id TEXT PRIMARY KEY,
@@ -232,6 +309,53 @@ impl Database {
             CREATE INDEX IF NOT EXISTS idx_findings_synced ON local_findings(synced_at);
             CREATE INDEX IF NOT EXISTS idx_findings_severity ON local_findings(severity);
             CREATE INDEX IF NOT EXISTS idx_activity_timestamp ON agent_activity_log(timestamp);
+
+            CREATE TABLE IF NOT EXISTS alerts (
+                id TEXT PRIMARY KEY,
+                event_type TEXT NOT NULL,
+                severity TEXT NOT NULL,
+                source TEXT NOT NULL,
+                title TEXT NOT NULL,
+                description TEXT,
+                pid INTEGER,
+                process_name TEXT,
+                file_path TEXT,
+                remote_addr TEXT,
+                risk_score REAL,
+                action_taken TEXT,
+                acknowledged INTEGER DEFAULT 0,
+                created_at TEXT DEFAULT (datetime('now'))
+            );
+
+            CREATE TABLE IF NOT EXISTS quarantine_log (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                pid INTEGER NOT NULL,
+                process_name TEXT NOT NULL,
+                cmdline TEXT NOT NULL,
+                reason TEXT NOT NULL,
+                action TEXT NOT NULL,
+                timestamp TEXT DEFAULT (datetime('now')),
+                released INTEGER DEFAULT 0
+            );
+
+            CREATE TABLE IF NOT EXISTS protection_state (
+                key TEXT PRIMARY KEY,
+                value TEXT NOT NULL,
+                updated_at TEXT DEFAULT (datetime('now'))
+            );
+
+            CREATE TABLE IF NOT EXISTS monitor_events (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                event_json TEXT NOT NULL,
+                severity TEXT NOT NULL,
+                source TEXT NOT NULL,
+                created_at TEXT DEFAULT (datetime('now'))
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_alerts_severity ON alerts(severity);
+            CREATE INDEX IF NOT EXISTS idx_alerts_created ON alerts(created_at);
+            CREATE INDEX IF NOT EXISTS idx_quarantine_pid ON quarantine_log(pid);
+            CREATE INDEX IF NOT EXISTS idx_events_created ON monitor_events(created_at);
             ",
         )?;
         Ok(())
@@ -239,7 +363,8 @@ impl Database {
 
     /// Insert a new finding.
     pub fn insert_finding(&self, f: &InsertFinding) -> Result<(), DbError> {
-        self.conn.execute(
+        let conn = self.lock()?;
+        conn.execute(
             "INSERT OR REPLACE INTO local_findings
              (id, scan_id, source, engine, rule_id, severity, file_path, line_number, title, description)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
@@ -261,13 +386,14 @@ impl Database {
 
     /// Get all findings, optionally filtering by dismissed status.
     pub fn get_findings(&self, include_dismissed: bool) -> Result<Vec<LocalFinding>, DbError> {
+        let conn = self.lock()?;
         let sql = if include_dismissed {
             "SELECT id, scan_id, source, engine, rule_id, severity, file_path, line_number, title, description, synced_at, dismissed FROM local_findings ORDER BY rowid DESC"
         } else {
             "SELECT id, scan_id, source, engine, rule_id, severity, file_path, line_number, title, description, synced_at, dismissed FROM local_findings WHERE dismissed = 0 ORDER BY rowid DESC"
         };
 
-        let mut stmt = self.conn.prepare(sql)?;
+        let mut stmt = conn.prepare(sql)?;
         let rows = stmt.query_map([], |row| {
             Ok(LocalFinding {
                 id: row.get(0)?,
@@ -294,7 +420,8 @@ impl Database {
 
     /// Get unsynced findings for cloud upload.
     pub fn get_unsynced_findings(&self) -> Result<Vec<LocalFinding>, DbError> {
-        let mut stmt = self.conn.prepare(
+        let conn = self.lock()?;
+        let mut stmt = conn.prepare(
             "SELECT id, scan_id, source, engine, rule_id, severity, file_path, line_number, title, description, synced_at, dismissed
              FROM local_findings WHERE synced_at IS NULL ORDER BY rowid ASC",
         )?;
@@ -324,9 +451,10 @@ impl Database {
 
     /// Mark findings as synced with current timestamp.
     pub fn mark_synced(&self, ids: &[String]) -> Result<(), DbError> {
+        let conn = self.lock()?;
         let now = Utc::now().to_rfc3339();
         for id in ids {
-            self.conn.execute(
+            conn.execute(
                 "UPDATE local_findings SET synced_at = ?1 WHERE id = ?2",
                 params![now, id],
             )?;
@@ -336,7 +464,8 @@ impl Database {
 
     /// Dismiss a finding by ID.
     pub fn dismiss_finding(&self, id: &str) -> Result<(), DbError> {
-        let updated = self.conn.execute(
+        let conn = self.lock()?;
+        let updated = conn.execute(
             "UPDATE local_findings SET dismissed = 1 WHERE id = ?1",
             params![id],
         )?;
@@ -348,7 +477,8 @@ impl Database {
 
     /// Insert an agent activity log entry.
     pub fn insert_activity(&self, a: &InsertActivity) -> Result<i64, DbError> {
-        self.conn.execute(
+        let conn = self.lock()?;
+        conn.execute(
             "INSERT INTO agent_activity_log (agent_name, pid, action, target, risk_score, blocked)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
             params![
@@ -360,12 +490,13 @@ impl Database {
                 a.blocked as i32,
             ],
         )?;
-        Ok(self.conn.last_insert_rowid())
+        Ok(conn.last_insert_rowid())
     }
 
     /// Get recent activity log entries.
     pub fn get_activity_log(&self, limit: i64) -> Result<Vec<ActivityLogEntry>, DbError> {
-        let mut stmt = self.conn.prepare(
+        let conn = self.lock()?;
+        let mut stmt = conn.prepare(
             "SELECT id, timestamp, agent_name, pid, action, target, risk_score, blocked
              FROM agent_activity_log ORDER BY id DESC LIMIT ?1",
         )?;
@@ -391,7 +522,8 @@ impl Database {
 
     /// Upsert a rule version.
     pub fn upsert_rule(&self, rule: &RuleVersion) -> Result<(), DbError> {
-        self.conn.execute(
+        let conn = self.lock()?;
+        conn.execute(
             "INSERT OR REPLACE INTO rule_versions (rule_id, version, content, updated_at)
              VALUES (?1, ?2, ?3, ?4)",
             params![rule.rule_id, rule.version, rule.content, rule.updated_at],
@@ -401,7 +533,8 @@ impl Database {
 
     /// Get all stored rule versions.
     pub fn get_rule_versions(&self) -> Result<Vec<RuleVersion>, DbError> {
-        let mut stmt = self.conn.prepare(
+        let conn = self.lock()?;
+        let mut stmt = conn.prepare(
             "SELECT rule_id, version, content, updated_at FROM rule_versions ORDER BY rule_id",
         )?;
         let rows = stmt.query_map([], |row| {
@@ -422,8 +555,9 @@ impl Database {
 
     /// Get aggregate finding statistics.
     pub fn get_stats(&self) -> Result<FindingStats, DbError> {
+        let conn = self.lock()?;
         let mut stats = FindingStats::default();
-        let mut stmt = self.conn.prepare(
+        let mut stmt = conn.prepare(
             "SELECT severity, COUNT(*) FROM local_findings WHERE dismissed = 0 GROUP BY severity",
         )?;
         let rows = stmt.query_map([], |row| {
@@ -442,13 +576,253 @@ impl Database {
             stats.total += count;
         }
 
-        stats.unsynced = self.conn.query_row(
+        stats.unsynced = conn.query_row(
             "SELECT COUNT(*) FROM local_findings WHERE synced_at IS NULL AND dismissed = 0",
             [],
             |row| row.get(0),
         )?;
 
         Ok(stats)
+    }
+
+    // --- Alert methods ---
+
+    /// Insert a new alert.
+    pub fn insert_alert(&self, a: &InsertAlert) -> Result<(), DbError> {
+        let conn = self.lock()?;
+        conn.execute(
+            "INSERT OR REPLACE INTO alerts
+             (id, event_type, severity, source, title, description, pid, process_name, file_path, remote_addr, risk_score, action_taken)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
+            params![
+                a.id,
+                a.event_type,
+                a.severity,
+                a.source,
+                a.title,
+                a.description,
+                a.pid,
+                a.process_name,
+                a.file_path,
+                a.remote_addr,
+                a.risk_score,
+                a.action_taken,
+            ],
+        )?;
+        Ok(())
+    }
+
+    /// Get alerts with optional filters.
+    pub fn get_alerts(
+        &self,
+        limit: i64,
+        severity_filter: Option<&str>,
+        acknowledged_filter: Option<bool>,
+    ) -> Result<Vec<LocalAlert>, DbError> {
+        let conn = self.lock()?;
+
+        let mut sql = String::from(
+            "SELECT id, event_type, severity, source, title, description, pid, process_name, file_path, remote_addr, risk_score, action_taken, acknowledged, created_at FROM alerts"
+        );
+
+        let mut conditions: Vec<String> = Vec::new();
+        if severity_filter.is_some() {
+            conditions.push("severity = ?1".to_string());
+        }
+        if let Some(ack) = acknowledged_filter {
+            let val = if ack { 1 } else { 0 };
+            conditions.push(format!("acknowledged = {}", val));
+        }
+
+        if !conditions.is_empty() {
+            sql.push_str(" WHERE ");
+            sql.push_str(&conditions.join(" AND "));
+        }
+
+        sql.push_str(" ORDER BY created_at DESC LIMIT ");
+        sql.push_str(&limit.to_string());
+
+        let mut stmt = conn.prepare(&sql)?;
+
+        let map_row = |row: &rusqlite::Row| -> rusqlite::Result<LocalAlert> {
+            Ok(LocalAlert {
+                id: row.get(0)?,
+                event_type: row.get(1)?,
+                severity: row.get(2)?,
+                source: row.get(3)?,
+                title: row.get(4)?,
+                description: row.get(5)?,
+                pid: row.get(6)?,
+                process_name: row.get(7)?,
+                file_path: row.get(8)?,
+                remote_addr: row.get(9)?,
+                risk_score: row.get(10)?,
+                action_taken: row.get(11)?,
+                acknowledged: row.get::<_, i32>(12)? != 0,
+                created_at: row.get(13)?,
+            })
+        };
+
+        let alerts: Vec<LocalAlert> = if let Some(sev) = severity_filter {
+            stmt.query_map(params![sev], map_row)?
+                .collect::<rusqlite::Result<Vec<_>>>()?
+        } else {
+            stmt.query_map([], map_row)?
+                .collect::<rusqlite::Result<Vec<_>>>()?
+        };
+
+        Ok(alerts)
+    }
+
+    /// Acknowledge an alert by ID.
+    pub fn acknowledge_alert(&self, id: &str) -> Result<(), DbError> {
+        let conn = self.lock()?;
+        let updated = conn.execute(
+            "UPDATE alerts SET acknowledged = 1 WHERE id = ?1",
+            params![id],
+        )?;
+        if updated == 0 {
+            return Err(DbError::NotFound(id.to_string()));
+        }
+        Ok(())
+    }
+
+    /// Get alert count, optionally filtered by severity.
+    pub fn get_alert_count(&self, severity: Option<&str>) -> Result<i64, DbError> {
+        let conn = self.lock()?;
+        let count = if let Some(sev) = severity {
+            conn.query_row(
+                "SELECT COUNT(*) FROM alerts WHERE severity = ?1",
+                params![sev],
+                |row| row.get(0),
+            )?
+        } else {
+            conn.query_row("SELECT COUNT(*) FROM alerts", [], |row| row.get(0))?
+        };
+        Ok(count)
+    }
+
+    // --- Quarantine methods ---
+
+    /// Insert a quarantine log entry.
+    pub fn insert_quarantine(&self, q: &InsertQuarantine) -> Result<i64, DbError> {
+        let conn = self.lock()?;
+        conn.execute(
+            "INSERT INTO quarantine_log (pid, process_name, cmdline, reason, action)
+             VALUES (?1, ?2, ?3, ?4, ?5)",
+            params![q.pid, q.process_name, q.cmdline, q.reason, q.action],
+        )?;
+        Ok(conn.last_insert_rowid())
+    }
+
+    /// Get quarantine log entries.
+    pub fn get_quarantine_log(&self, limit: i64) -> Result<Vec<LocalQuarantineEntry>, DbError> {
+        let conn = self.lock()?;
+        let mut stmt = conn.prepare(
+            "SELECT id, pid, process_name, cmdline, reason, action, timestamp, released
+             FROM quarantine_log ORDER BY id DESC LIMIT ?1",
+        )?;
+        let rows = stmt.query_map(params![limit], |row| {
+            Ok(LocalQuarantineEntry {
+                id: row.get(0)?,
+                pid: row.get(1)?,
+                process_name: row.get(2)?,
+                cmdline: row.get(3)?,
+                reason: row.get(4)?,
+                action: row.get(5)?,
+                timestamp: row.get(6)?,
+                released: row.get::<_, i32>(7)? != 0,
+            })
+        })?;
+
+        let mut entries = Vec::new();
+        for row in rows {
+            entries.push(row?);
+        }
+        Ok(entries)
+    }
+
+    /// Release a quarantine entry by ID.
+    pub fn release_quarantine(&self, id: i64) -> Result<(), DbError> {
+        let conn = self.lock()?;
+        let updated = conn.execute(
+            "UPDATE quarantine_log SET released = 1 WHERE id = ?1",
+            params![id],
+        )?;
+        if updated == 0 {
+            return Err(DbError::NotFound(id.to_string()));
+        }
+        Ok(())
+    }
+
+    // --- Protection state methods ---
+
+    /// Get a protection state value by key.
+    pub fn get_protection_state(&self, key: &str) -> Result<Option<String>, DbError> {
+        let conn = self.lock()?;
+        let result = conn.query_row(
+            "SELECT value FROM protection_state WHERE key = ?1",
+            params![key],
+            |row| row.get(0),
+        );
+        match result {
+            Ok(val) => Ok(Some(val)),
+            Err(rusqlite::Error::QueryReturnedNoRows) => Ok(None),
+            Err(e) => Err(DbError::Sqlite(e)),
+        }
+    }
+
+    /// Set a protection state key-value pair (upsert).
+    pub fn set_protection_state(&self, key: &str, value: &str) -> Result<(), DbError> {
+        let conn = self.lock()?;
+        conn.execute(
+            "INSERT OR REPLACE INTO protection_state (key, value, updated_at)
+             VALUES (?1, ?2, datetime('now'))",
+            params![key, value],
+        )?;
+        Ok(())
+    }
+
+    // --- Monitor event methods ---
+
+    /// Insert a monitor event.
+    pub fn insert_monitor_event(
+        &self,
+        event_json: &str,
+        severity: &str,
+        source: &str,
+    ) -> Result<i64, DbError> {
+        let conn = self.lock()?;
+        conn.execute(
+            "INSERT INTO monitor_events (event_json, severity, source)
+             VALUES (?1, ?2, ?3)",
+            params![event_json, severity, source],
+        )?;
+        Ok(conn.last_insert_rowid())
+    }
+
+    /// Get recent monitor events.
+    pub fn get_monitor_events(&self, limit: i64) -> Result<Vec<StoredEvent>, DbError> {
+        let conn = self.lock()?;
+        let mut stmt = conn.prepare(
+            "SELECT id, event_json, severity, source, created_at
+             FROM monitor_events ORDER BY id DESC LIMIT ?1",
+        )?;
+        let rows = stmt.query_map(params![limit], |row| {
+            Ok(StoredEvent {
+                id: row.get(0)?,
+                event_json: row.get(1)?,
+                severity: row.get(2)?,
+                source: row.get(3)?,
+                created_at: row.get(4)?,
+            })
+        })?;
+
+        let mut events = Vec::new();
+        for row in rows {
+            events.push(row?);
+        }
+        Ok(events)
     }
 }
 
@@ -486,21 +860,18 @@ mod tests {
     #[test]
     fn test_migrate_creates_tables() {
         let db = test_db();
-        // Verify tables exist by querying them
-        let count: i64 = db
-            .conn
+        let conn = db.conn.lock().unwrap();
+        let count: i64 = conn
             .query_row("SELECT COUNT(*) FROM local_findings", [], |r| r.get(0))
             .unwrap();
         assert_eq!(count, 0);
 
-        let count: i64 = db
-            .conn
+        let count: i64 = conn
             .query_row("SELECT COUNT(*) FROM agent_activity_log", [], |r| r.get(0))
             .unwrap();
         assert_eq!(count, 0);
 
-        let count: i64 = db
-            .conn
+        let count: i64 = conn
             .query_row("SELECT COUNT(*) FROM rule_versions", [], |r| r.get(0))
             .unwrap();
         assert_eq!(count, 0);
@@ -550,12 +921,8 @@ mod tests {
         };
         db.insert_finding(&finding).unwrap();
 
-        // Before dismissal: visible in non-dismissed query
         assert_eq!(db.get_findings(false).unwrap().len(), 1);
-
         db.dismiss_finding("f-002").unwrap();
-
-        // After dismissal: hidden from non-dismissed, visible with include_dismissed
         assert_eq!(db.get_findings(false).unwrap().len(), 0);
         assert_eq!(db.get_findings(true).unwrap().len(), 1);
         assert!(db.get_findings(true).unwrap()[0].dismissed);
@@ -591,7 +958,6 @@ mod tests {
         let unsynced = db.get_unsynced_findings().unwrap();
         assert_eq!(unsynced.len(), 3);
 
-        // Mark first two as synced
         db.mark_synced(&["f-0".to_string(), "f-1".to_string()])
             .unwrap();
 
@@ -637,7 +1003,6 @@ mod tests {
         assert_eq!(rules.len(), 1);
         assert_eq!(rules[0].version, "1.0.0");
 
-        // Upsert updates version
         let updated = RuleVersion {
             rule_id: "xss-reflected".to_string(),
             version: "1.1.0".to_string(),
@@ -688,7 +1053,6 @@ mod tests {
         assert_eq!(stats.total, 7);
         assert_eq!(stats.unsynced, 7);
 
-        // Dismiss one critical -- should drop from stats
         db.dismiss_finding("c1").unwrap();
         let stats = db.get_stats().unwrap();
         assert_eq!(stats.critical, 1);
@@ -700,5 +1064,219 @@ mod tests {
         assert_eq!(Severity::Critical.as_str(), "critical");
         assert_eq!("high".parse::<Severity>().unwrap(), Severity::High);
         assert!("invalid".parse::<Severity>().is_err());
+    }
+
+    // --- New guardian shield tests ---
+
+    #[test]
+    fn test_migrate_creates_new_tables() {
+        let db = test_db();
+        let conn = db.conn.lock().unwrap();
+        for table in &["alerts", "quarantine_log", "protection_state", "monitor_events"] {
+            let count: i64 = conn
+                .query_row(&format!("SELECT COUNT(*) FROM {}", table), [], |r| r.get(0))
+                .unwrap();
+            assert_eq!(count, 0, "table {} should exist and be empty", table);
+        }
+    }
+
+    #[test]
+    fn test_insert_and_get_alert() {
+        let db = test_db();
+        let alert = InsertAlert {
+            id: "alert-001".to_string(),
+            event_type: "process_risk".to_string(),
+            severity: "critical".to_string(),
+            source: "process_monitor".to_string(),
+            title: "Suspicious process detected".to_string(),
+            description: Some("Process tried to access /etc/shadow".to_string()),
+            pid: Some(1234),
+            process_name: Some("suspicious-bin".to_string()),
+            file_path: None,
+            remote_addr: None,
+            risk_score: Some(0.95),
+            action_taken: Some("blocked".to_string()),
+        };
+        db.insert_alert(&alert).unwrap();
+
+        let alerts = db.get_alerts(10, None, None).unwrap();
+        assert_eq!(alerts.len(), 1);
+        assert_eq!(alerts[0].id, "alert-001");
+        assert_eq!(alerts[0].severity, "critical");
+        assert_eq!(alerts[0].pid, Some(1234));
+        assert_eq!(alerts[0].process_name.as_deref(), Some("suspicious-bin"));
+        assert!(!alerts[0].acknowledged);
+        assert!((alerts[0].risk_score.unwrap() - 0.95).abs() < f64::EPSILON);
+
+        // Filter by severity
+        let critical = db.get_alerts(10, Some("critical"), None).unwrap();
+        assert_eq!(critical.len(), 1);
+        let high = db.get_alerts(10, Some("high"), None).unwrap();
+        assert_eq!(high.len(), 0);
+    }
+
+    #[test]
+    fn test_acknowledge_alert() {
+        let db = test_db();
+        let alert = InsertAlert {
+            id: "alert-ack".to_string(),
+            event_type: "file_change".to_string(),
+            severity: "high".to_string(),
+            source: "watcher".to_string(),
+            title: "Sensitive file modified".to_string(),
+            description: None,
+            pid: None,
+            process_name: None,
+            file_path: Some("/etc/passwd".to_string()),
+            remote_addr: None,
+            risk_score: None,
+            action_taken: None,
+        };
+        db.insert_alert(&alert).unwrap();
+
+        let alerts = db.get_alerts(10, None, Some(false)).unwrap();
+        assert_eq!(alerts.len(), 1);
+        assert!(!alerts[0].acknowledged);
+
+        db.acknowledge_alert("alert-ack").unwrap();
+
+        let alerts = db.get_alerts(10, None, Some(true)).unwrap();
+        assert_eq!(alerts.len(), 1);
+        assert!(alerts[0].acknowledged);
+
+        // Unacknowledged filter should now return empty
+        let unack = db.get_alerts(10, None, Some(false)).unwrap();
+        assert_eq!(unack.len(), 0);
+
+        // Acknowledge nonexistent should error
+        let result = db.acknowledge_alert("nonexistent");
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn test_alert_count_by_severity() {
+        let db = test_db();
+        for (i, sev) in ["critical", "critical", "high", "medium"].iter().enumerate() {
+            let alert = InsertAlert {
+                id: format!("cnt-{}", i),
+                event_type: "test".to_string(),
+                severity: sev.to_string(),
+                source: "test".to_string(),
+                title: format!("Alert {}", i),
+                description: None,
+                pid: None,
+                process_name: None,
+                file_path: None,
+                remote_addr: None,
+                risk_score: None,
+                action_taken: None,
+            };
+            db.insert_alert(&alert).unwrap();
+        }
+
+        assert_eq!(db.get_alert_count(None).unwrap(), 4);
+        assert_eq!(db.get_alert_count(Some("critical")).unwrap(), 2);
+        assert_eq!(db.get_alert_count(Some("high")).unwrap(), 1);
+        assert_eq!(db.get_alert_count(Some("medium")).unwrap(), 1);
+        assert_eq!(db.get_alert_count(Some("low")).unwrap(), 0);
+    }
+
+    #[test]
+    fn test_insert_and_get_quarantine() {
+        let db = test_db();
+        let q = InsertQuarantine {
+            pid: 5678,
+            process_name: "malware-bin".to_string(),
+            cmdline: "malware-bin --steal-data".to_string(),
+            reason: "High risk score detected".to_string(),
+            action: "suspended".to_string(),
+        };
+        let id = db.insert_quarantine(&q).unwrap();
+        assert!(id > 0);
+
+        let entries = db.get_quarantine_log(10).unwrap();
+        assert_eq!(entries.len(), 1);
+        assert_eq!(entries[0].pid, 5678);
+        assert_eq!(entries[0].process_name, "malware-bin");
+        assert_eq!(entries[0].cmdline, "malware-bin --steal-data");
+        assert_eq!(entries[0].action, "suspended");
+        assert!(!entries[0].released);
+    }
+
+    #[test]
+    fn test_release_quarantine() {
+        let db = test_db();
+        let q = InsertQuarantine {
+            pid: 9999,
+            process_name: "harmless".to_string(),
+            cmdline: "harmless --ok".to_string(),
+            reason: "False positive".to_string(),
+            action: "suspended".to_string(),
+        };
+        let id = db.insert_quarantine(&q).unwrap();
+
+        db.release_quarantine(id).unwrap();
+        let entries = db.get_quarantine_log(10).unwrap();
+        assert_eq!(entries.len(), 1);
+        assert!(entries[0].released);
+
+        // Release nonexistent should error
+        let result = db.release_quarantine(999999);
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn test_protection_state_set_get() {
+        let db = test_db();
+
+        // Initially no value
+        assert_eq!(db.get_protection_state("mode").unwrap(), None);
+
+        // Set and get
+        db.set_protection_state("mode", "active").unwrap();
+        assert_eq!(
+            db.get_protection_state("mode").unwrap(),
+            Some("active".to_string())
+        );
+
+        // Update existing key
+        db.set_protection_state("mode", "paused").unwrap();
+        assert_eq!(
+            db.get_protection_state("mode").unwrap(),
+            Some("paused".to_string())
+        );
+
+        // Different key
+        db.set_protection_state("last_scan", "2026-01-01").unwrap();
+        assert_eq!(
+            db.get_protection_state("last_scan").unwrap(),
+            Some("2026-01-01".to_string())
+        );
+    }
+
+    #[test]
+    fn test_insert_and_get_monitor_event() {
+        let db = test_db();
+
+        let json1 = r#"{"kind":"file_change","file_path":"/tmp/test.rs"}"#;
+        let json2 = r#"{"kind":"process_risk","pid":1234}"#;
+
+        let id1 = db.insert_monitor_event(json1, "warning", "watcher").unwrap();
+        let id2 = db.insert_monitor_event(json2, "critical", "process_monitor").unwrap();
+        assert!(id1 > 0);
+        assert!(id2 > id1);
+
+        let events = db.get_monitor_events(10).unwrap();
+        assert_eq!(events.len(), 2);
+        // Most recent first
+        assert_eq!(events[0].severity, "critical");
+        assert_eq!(events[0].source, "process_monitor");
+        assert_eq!(events[1].severity, "warning");
+        assert_eq!(events[1].source, "watcher");
+
+        // Limit works
+        let events = db.get_monitor_events(1).unwrap();
+        assert_eq!(events.len(), 1);
+        assert_eq!(events[0].severity, "critical");
     }
 }
