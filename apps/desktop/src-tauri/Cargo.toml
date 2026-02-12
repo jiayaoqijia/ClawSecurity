@@ -35,6 +35,11 @@ libc = "0.2"
 default = ["custom-protocol"]
 custom-protocol = ["tauri/custom-protocol"]
 
+[patch.crates-io]
+# Backport fix for RUSTSEC-2024-0429 (VariantStrIter unsoundness) to glib 0.18.x
+# Upstream only patched >= 0.20.0, but Tauri 2.x depends on gtk-rs 0.18.x
+glib = { git = "https://github.com/alt-research/gtk-rs-core.git", branch = "0.18-patched" }
+
 [profile.release]
 strip = true
 lto = true
