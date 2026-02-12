@@ -42,15 +42,14 @@ describe("useBillingStats", () => {
     expect(result.current.error).toBeNull();
   });
 
-  it("falls back to mock stats on error", async () => {
+  it("returns null stats on error", async () => {
     mockGetBillingStats.mockRejectedValue(new Error("Network error"));
 
     const { result } = renderHook(() => useBillingStats());
     await waitFor(() => expect(result.current.isLoading).toBe(false));
 
     expect(result.current.error).toBe("Failed to fetch billing stats");
-    expect(result.current.stats).toBeDefined();
-    expect(result.current.stats?.averageRate).toBe(0.01);
+    expect(result.current.stats).toBeNull();
   });
 
   it("provides a refetch function", async () => {
@@ -99,17 +98,14 @@ describe("useBillingHistory", () => {
     expect(mockGetBillingHistory).toHaveBeenCalledWith({ days: 7, method: "stripe" });
   });
 
-  it("falls back to filtered mock data on error", async () => {
+  it("returns empty history on error", async () => {
     mockGetBillingHistory.mockRejectedValue(new Error("fail"));
 
     const { result } = renderHook(() => useBillingHistory({ method: "crypto" }));
     await waitFor(() => expect(result.current.isLoading).toBe(false));
 
     expect(result.current.error).toBe("Failed to fetch billing history");
-    // Mock data has at least one crypto entry
-    for (const item of result.current.history) {
-      expect(item.method).toBe("crypto");
-    }
+    expect(result.current.history).toEqual([]);
   });
 
   it("provides a refetch function", async () => {

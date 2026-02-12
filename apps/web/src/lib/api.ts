@@ -463,6 +463,10 @@ export function getAlerts(params?: {
   return apiFetch<AlertResponse[]>(`/api/v1/alerts${q ? `?${q}` : ""}`);
 }
 
+export function getAlertById(id: string): Promise<AlertResponse> {
+  return apiFetch<AlertResponse>(`/api/v1/alerts/${encodeURIComponent(id)}`);
+}
+
 export function getAlertStats(): Promise<AlertStatsResponse> {
   return apiFetch<AlertStatsResponse>("/api/v1/alerts/stats");
 }
@@ -517,6 +521,166 @@ export function getDynamicEvents(params?: {
 
 export function getDynamicStats(): Promise<DynamicStatsResponse> {
   return apiFetch<DynamicStatsResponse>("/api/v1/dynamic/stats");
+}
+
+// --- Policy endpoints ---
+
+export interface PolicyConditionResponse {
+  field: string;
+  operator: string;
+  value: string | number | string[];
+}
+
+export interface PolicyActionResponse {
+  type: string;
+  config?: Record<string, unknown>;
+}
+
+export interface PolicyResponse {
+  id: string;
+  name: string;
+  description: string;
+  enabled: boolean;
+  priority: number;
+  railType: string;
+  conditions: PolicyConditionResponse[];
+  actions: PolicyActionResponse[];
+  owaspRisks: string[];
+  scope?: Record<string, unknown>;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PolicyTemplateResponse {
+  id: string;
+  name: string;
+  description: string;
+  railType: string;
+  owaspRisks: string[];
+}
+
+export function getPolicies(params?: {
+  railType?: string;
+  enabled?: boolean;
+}): Promise<PolicyResponse[]> {
+  const qs = new URLSearchParams();
+  if (params?.railType) qs.set("railType", params.railType);
+  if (params?.enabled !== undefined) qs.set("enabled", String(params.enabled));
+  const q = qs.toString();
+  return apiFetch<PolicyResponse[]>(`/api/v1/policies${q ? `?${q}` : ""}`);
+}
+
+export function getPolicy(id: string): Promise<PolicyResponse> {
+  return apiFetch<PolicyResponse>(`/api/v1/policies/${encodeURIComponent(id)}`);
+}
+
+export function createPolicyApi(data: {
+  name: string;
+  description?: string;
+  enabled?: boolean;
+  priority?: number;
+  railType: string;
+  conditions: PolicyConditionResponse[];
+  actions: PolicyActionResponse[];
+  owaspRisks?: string[];
+}): Promise<PolicyResponse> {
+  return apiFetch<PolicyResponse>("/api/v1/policies", {
+    method: "POST",
+    body: JSON.stringify(data),
+  });
+}
+
+export function updatePolicyApi(
+  id: string,
+  data: Partial<{
+    name: string;
+    description: string;
+    enabled: boolean;
+    priority: number;
+    railType: string;
+    conditions: PolicyConditionResponse[];
+    actions: PolicyActionResponse[];
+    owaspRisks: string[];
+  }>,
+): Promise<PolicyResponse> {
+  return apiFetch<PolicyResponse>(
+    `/api/v1/policies/${encodeURIComponent(id)}`,
+    { method: "PUT", body: JSON.stringify(data) },
+  );
+}
+
+export function deletePolicyApi(id: string): Promise<{ success: boolean }> {
+  return apiFetch<{ success: boolean }>(
+    `/api/v1/policies/${encodeURIComponent(id)}`,
+    { method: "DELETE" },
+  );
+}
+
+export function getPolicyTemplates(): Promise<PolicyTemplateResponse[]> {
+  return apiFetch<PolicyTemplateResponse[]>("/api/v1/policies/templates");
+}
+
+// --- Tool call endpoints ---
+
+export interface ToolCallResponse {
+  id: string;
+  agentId: string;
+  toolName: string;
+  parameters: Record<string, unknown>;
+  result?: unknown;
+  riskScore: number;
+  blocked: boolean;
+  policyId?: string;
+  mcpServer?: string;
+  mcpServerVerified?: boolean;
+  timestamp: string;
+}
+
+export interface ToolStatsResponse {
+  totalCalls: number;
+  blockedCalls: number;
+  callsByTool: Record<string, number>;
+  blockedByTool: Record<string, number>;
+}
+
+export function getToolCalls(params?: {
+  agentId?: string;
+  toolName?: string;
+  mcpServer?: string;
+  blocked?: boolean;
+  limit?: number;
+  offset?: number;
+}): Promise<ToolCallResponse[]> {
+  const qs = new URLSearchParams();
+  if (params?.agentId) qs.set("agentId", params.agentId);
+  if (params?.toolName) qs.set("toolName", params.toolName);
+  if (params?.mcpServer) qs.set("mcpServer", params.mcpServer);
+  if (params?.blocked !== undefined) qs.set("blocked", String(params.blocked));
+  if (params?.limit != null) qs.set("limit", String(params.limit));
+  if (params?.offset != null) qs.set("offset", String(params.offset));
+  const q = qs.toString();
+  return apiFetch<ToolCallResponse[]>(`/api/v1/tools/calls${q ? `?${q}` : ""}`);
+}
+
+export function getToolStats(agentId?: string): Promise<ToolStatsResponse> {
+  const qs = agentId ? `?agentId=${encodeURIComponent(agentId)}` : "";
+  return apiFetch<ToolStatsResponse>(`/api/v1/tools/stats${qs}`);
+}
+
+// --- MCP server endpoints ---
+
+export interface McpServerResponse {
+  id: string;
+  name: string;
+  url: string;
+  verified: boolean;
+  trustLevel: string;
+  allowedTools: string[];
+  lastAuditAt: string | null;
+}
+
+export function getMcpServers(): Promise<{ servers: McpServerResponse[] }> {
+  return apiFetch<{ servers: McpServerResponse[] }>("/api/v1/mcp/servers");
 }
 
 // --- Demo scan endpoint (no auth required) ---

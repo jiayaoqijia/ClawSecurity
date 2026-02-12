@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -21,6 +21,14 @@ import {
   ShieldQuestion,
   ShieldBan,
 } from "lucide-react";
+import {
+  getToolCalls,
+  getToolStats,
+  getMcpServers,
+  type ToolCallResponse,
+  type ToolStatsResponse,
+  type McpServerResponse,
+} from "@/lib/api";
 
 const riskColors: Record<string, string> = {
   safe: "bg-green-500/20 text-green-300 border-green-500",
@@ -43,170 +51,29 @@ const trustIcons: Record<string, React.ReactNode> = {
   blocked: <ShieldBan className="h-4 w-4 text-red-400" />,
 };
 
-interface MockToolCall {
-  id: string;
-  agentId: string;
-  toolName: string;
-  riskLevel: string;
-  blocked: boolean;
-  mcpServer: string | null;
-  timestamp: string;
-  parameters: string;
+/** Derive a human-readable risk level from a numeric risk score (0-100). */
+function deriveRiskLevel(riskScore: number): string {
+  if (riskScore >= 75) return "critical";
+  if (riskScore >= 50) return "dangerous";
+  if (riskScore >= 25) return "moderate";
+  return "safe";
 }
-
-interface MockMcpServer {
-  id: string;
-  name: string;
-  url: string;
-  trustLevel: string;
-  allowedTools: string[];
-  lastAuditAt: string | null;
-  verified: boolean;
-}
-
-const MOCK_TOOL_CALLS: MockToolCall[] = [
-  {
-    id: "tc-001",
-    agentId: "worker-1",
-    toolName: "read_file",
-    riskLevel: "safe",
-    blocked: false,
-    mcpServer: null,
-    timestamp: new Date(Date.now() - 60_000).toISOString(),
-    parameters: '{"path": "/src/index.ts"}',
-  },
-  {
-    id: "tc-002",
-    agentId: "worker-2",
-    toolName: "exec_shell",
-    riskLevel: "critical",
-    blocked: true,
-    mcpServer: "mcp-untrusted",
-    timestamp: new Date(Date.now() - 120_000).toISOString(),
-    parameters: '{"command": "curl http://evil.example.com"}',
-  },
-  {
-    id: "tc-003",
-    agentId: "worker-1",
-    toolName: "write_file",
-    riskLevel: "moderate",
-    blocked: false,
-    mcpServer: null,
-    timestamp: new Date(Date.now() - 180_000).toISOString(),
-    parameters: '{"path": "/tmp/output.json"}',
-  },
-  {
-    id: "tc-004",
-    agentId: "worker-3",
-    toolName: "search_web",
-    riskLevel: "moderate",
-    blocked: false,
-    mcpServer: "mcp-search",
-    timestamp: new Date(Date.now() - 240_000).toISOString(),
-    parameters: '{"query": "security vulnerability CVE-2026"}',
-  },
-  {
-    id: "tc-005",
-    agentId: "worker-2",
-    toolName: "execute_code",
-    riskLevel: "dangerous",
-    blocked: true,
-    mcpServer: null,
-    timestamp: new Date(Date.now() - 300_000).toISOString(),
-    parameters: '{"code": "import os; os.system(...)"}',
-  },
-  {
-    id: "tc-006",
-    agentId: "worker-1",
-    toolName: "list_files",
-    riskLevel: "safe",
-    blocked: false,
-    mcpServer: null,
-    timestamp: new Date(Date.now() - 360_000).toISOString(),
-    parameters: '{"directory": "/src"}',
-  },
-  {
-    id: "tc-007",
-    agentId: "worker-3",
-    toolName: "send_email",
-    riskLevel: "dangerous",
-    blocked: false,
-    mcpServer: "mcp-comms",
-    timestamp: new Date(Date.now() - 420_000).toISOString(),
-    parameters: '{"to": "user@example.com"}',
-  },
-  {
-    id: "tc-008",
-    agentId: "worker-2",
-    toolName: "database_query",
-    riskLevel: "moderate",
-    blocked: false,
-    mcpServer: "mcp-data",
-    timestamp: new Date(Date.now() - 480_000).toISOString(),
-    parameters: '{"sql": "SELECT * FROM users LIMIT 10"}',
-  },
-];
-
-const MOCK_MCP_SERVERS: MockMcpServer[] = [
-  {
-    id: "mcp-1",
-    name: "mcp-search",
-    url: "https://mcp-search.example.com",
-    trustLevel: "trusted",
-    allowedTools: ["search_web", "search_docs"],
-    lastAuditAt: new Date(Date.now() - 86_400_000).toISOString(),
-    verified: true,
-  },
-  {
-    id: "mcp-2",
-    name: "mcp-comms",
-    url: "https://mcp-comms.example.com",
-    trustLevel: "verified",
-    allowedTools: ["send_email", "send_slack"],
-    lastAuditAt: new Date(Date.now() - 172_800_000).toISOString(),
-    verified: true,
-  },
-  {
-    id: "mcp-3",
-    name: "mcp-data",
-    url: "https://mcp-data.internal",
-    trustLevel: "unknown",
-    allowedTools: ["database_query"],
-    lastAuditAt: null,
-    verified: false,
-  },
-  {
-    id: "mcp-4",
-    name: "mcp-untrusted",
-    url: "http://suspicious-mcp.example.com",
-    trustLevel: "blocked",
-    allowedTools: [],
-    lastAuditAt: new Date(Date.now() - 604_800_000).toISOString(),
-    verified: false,
-  },
-];
-
-const MOCK_STATS = {
-  toolCallsPerDay: [
-    { day: "Mon", calls: 45, blocked: 3 },
-    { day: "Tue", calls: 62, blocked: 5 },
-    { day: "Wed", calls: 38, blocked: 2 },
-    { day: "Thu", calls: 71, blocked: 8 },
-    { day: "Fri", calls: 56, blocked: 4 },
-    { day: "Sat", calls: 23, blocked: 1 },
-    { day: "Sun", calls: 18, blocked: 0 },
-  ],
-  topRiskyTools: [
-    { name: "exec_shell", calls: 24, blockedRate: 87 },
-    { name: "execute_code", calls: 18, blockedRate: 72 },
-    { name: "send_email", calls: 15, blockedRate: 13 },
-    { name: "database_query", calls: 31, blockedRate: 6 },
-    { name: "write_file", calls: 42, blockedRate: 2 },
-  ],
-};
 
 function formatTimestamp(dateStr: string): string {
   return new Date(dateStr).toLocaleString();
+}
+
+/** Build risky-tools table rows from ToolStatsResponse aggregate data. */
+function buildRiskyTools(stats: ToolStatsResponse) {
+  const entries = Object.entries(stats.callsByTool);
+  return entries
+    .map(([name, calls]) => {
+      const blocked = stats.blockedByTool[name] ?? 0;
+      const blockedRate = calls > 0 ? Math.round((blocked / calls) * 100) : 0;
+      return { name, calls, blockedRate };
+    })
+    .filter((t) => t.blockedRate > 0)
+    .sort((a, b) => b.blockedRate - a.blockedRate);
 }
 
 export default function ToolsMonitorPage() {
@@ -215,18 +82,72 @@ export default function ToolsMonitorPage() {
   const [filterRisk, setFilterRisk] = useState("all");
   const [filterBlocked, setFilterBlocked] = useState("all");
 
-  const agents = [...new Set(MOCK_TOOL_CALLS.map((tc) => tc.agentId))];
+  const [toolCalls, setToolCalls] = useState<ToolCallResponse[]>([]);
+  const [mcpServers, setMcpServers] = useState<McpServerResponse[]>([]);
+  const [stats, setStats] = useState<ToolStatsResponse | null>(null);
+  const [loading, setLoading] = useState(true);
 
-  const filteredCalls = MOCK_TOOL_CALLS.filter((tc) => {
+  useEffect(() => {
+    let cancelled = false;
+
+    async function fetchData() {
+      setLoading(true);
+      try {
+        const [callsData, serversData, statsData] = await Promise.all([
+          getToolCalls().catch(() => [] as ToolCallResponse[]),
+          getMcpServers().catch(() => ({ servers: [] as McpServerResponse[] })),
+          getToolStats().catch(() => null),
+        ]);
+        if (cancelled) return;
+        setToolCalls(callsData);
+        setMcpServers(serversData.servers);
+        setStats(statsData);
+      } catch {
+        // On any unexpected error, leave empty state
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }
+
+    fetchData();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const agents = [...new Set(toolCalls.map((tc) => tc.agentId))];
+
+  const filteredCalls = toolCalls.filter((tc) => {
+    const riskLevel = deriveRiskLevel(tc.riskScore);
     if (filterAgent !== "all" && tc.agentId !== filterAgent) return false;
-    if (filterRisk !== "all" && tc.riskLevel !== filterRisk) return false;
+    if (filterRisk !== "all" && riskLevel !== filterRisk) return false;
     if (filterBlocked === "blocked" && !tc.blocked) return false;
     if (filterBlocked === "allowed" && tc.blocked) return false;
     return true;
   });
 
-  const totalCalls = MOCK_TOOL_CALLS.length;
-  const blockedCalls = MOCK_TOOL_CALLS.filter((tc) => tc.blocked).length;
+  const totalCalls = stats?.totalCalls ?? toolCalls.length;
+  const blockedCalls =
+    stats?.blockedCalls ?? toolCalls.filter((tc) => tc.blocked).length;
+  const riskyTools = stats ? buildRiskyTools(stats) : [];
+
+  if (loading) {
+    return (
+      <div className="space-y-6">
+        <div>
+          <h1 className="text-3xl font-bold tracking-tight">
+            Tool & MCP Monitor
+          </h1>
+          <p className="text-muted-foreground">
+            Monitor tool calls, MCP server security, and usage statistics
+          </p>
+        </div>
+        <div className="flex items-center justify-center py-16">
+          <p className="text-muted-foreground">Loading tool data...</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -262,7 +183,7 @@ export default function ToolsMonitorPage() {
             <CardTitle className="text-sm font-medium">MCP Servers</CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="text-2xl font-bold">{MOCK_MCP_SERVERS.length}</p>
+            <p className="text-2xl font-bold">{mcpServers.length}</p>
           </CardContent>
         </Card>
         <Card>
@@ -360,46 +281,49 @@ export default function ToolsMonitorPage() {
                         </TableCell>
                       </TableRow>
                     ) : (
-                      filteredCalls.map((tc) => (
-                        <TableRow key={tc.id}>
-                          <TableCell className="font-mono text-sm">
-                            {tc.agentId}
-                          </TableCell>
-                          <TableCell className="font-mono text-sm">
-                            {tc.toolName}
-                          </TableCell>
-                          <TableCell>
-                            <Badge className={riskColors[tc.riskLevel] ?? ""}>
-                              {tc.riskLevel}
-                            </Badge>
-                          </TableCell>
-                          <TableCell>
-                            {tc.blocked ? (
-                              <Badge className="bg-red-500/20 text-red-300 border-red-500">
-                                Blocked
+                      filteredCalls.map((tc) => {
+                        const riskLevel = deriveRiskLevel(tc.riskScore);
+                        return (
+                          <TableRow key={tc.id}>
+                            <TableCell className="font-mono text-sm">
+                              {tc.agentId}
+                            </TableCell>
+                            <TableCell className="font-mono text-sm">
+                              {tc.toolName}
+                            </TableCell>
+                            <TableCell>
+                              <Badge className={riskColors[riskLevel] ?? ""}>
+                                {riskLevel}
                               </Badge>
-                            ) : (
-                              <Badge className="bg-green-500/20 text-green-300 border-green-500">
-                                Allowed
-                              </Badge>
-                            )}
-                          </TableCell>
-                          <TableCell>
-                            {tc.mcpServer ? (
-                              <span className="font-mono text-xs">
-                                {tc.mcpServer}
-                              </span>
-                            ) : (
-                              <span className="text-xs text-muted-foreground">
-                                direct
-                              </span>
-                            )}
-                          </TableCell>
-                          <TableCell className="text-xs text-muted-foreground">
-                            {formatTimestamp(tc.timestamp)}
-                          </TableCell>
-                        </TableRow>
-                      ))
+                            </TableCell>
+                            <TableCell>
+                              {tc.blocked ? (
+                                <Badge className="bg-red-500/20 text-red-300 border-red-500">
+                                  Blocked
+                                </Badge>
+                              ) : (
+                                <Badge className="bg-green-500/20 text-green-300 border-green-500">
+                                  Allowed
+                                </Badge>
+                              )}
+                            </TableCell>
+                            <TableCell>
+                              {tc.mcpServer ? (
+                                <span className="font-mono text-xs">
+                                  {tc.mcpServer}
+                                </span>
+                              ) : (
+                                <span className="text-xs text-muted-foreground">
+                                  direct
+                                </span>
+                              )}
+                            </TableCell>
+                            <TableCell className="text-xs text-muted-foreground">
+                              {formatTimestamp(tc.timestamp)}
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })
                     )}
                   </TableBody>
                 </Table>
@@ -411,73 +335,81 @@ export default function ToolsMonitorPage() {
         {/* MCP Servers Tab */}
         <TabsContent value="servers">
           <div className="grid gap-4 md:grid-cols-2">
-            {MOCK_MCP_SERVERS.map((server) => (
-              <Card key={server.id}>
-                <CardHeader>
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      {trustIcons[server.trustLevel]}
-                      <CardTitle className="text-sm font-medium">
-                        {server.name}
-                      </CardTitle>
-                    </div>
-                    <Badge
-                      className={trustColors[server.trustLevel] ?? ""}
-                    >
-                      {server.trustLevel}
-                    </Badge>
-                  </div>
-                </CardHeader>
-                <CardContent className="space-y-2">
-                  <div className="flex justify-between text-sm">
-                    <span className="text-muted-foreground">URL</span>
-                    <span className="max-w-xs truncate font-mono text-xs">
-                      {server.url}
-                    </span>
-                  </div>
-                  <div className="flex justify-between text-sm">
-                    <span className="text-muted-foreground">Verified</span>
-                    <span>{server.verified ? "Yes" : "No"}</span>
-                  </div>
-                  <div className="flex justify-between text-sm">
-                    <span className="text-muted-foreground">Last Audit</span>
-                    <span className="text-xs">
-                      {server.lastAuditAt
-                        ? formatTimestamp(server.lastAuditAt)
-                        : "Never"}
-                    </span>
-                  </div>
-                  <div className="text-sm">
-                    <span className="text-muted-foreground">
-                      Allowed Tools:
-                    </span>
-                    <div className="mt-1 flex flex-wrap gap-1">
-                      {server.allowedTools.length > 0 ? (
-                        server.allowedTools.map((tool) => (
-                          <Badge key={tool} variant="outline" className="text-xs">
-                            {tool}
-                          </Badge>
-                        ))
-                      ) : (
-                        <span className="text-xs text-muted-foreground">
-                          None (all blocked)
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                  <div className="flex gap-2 pt-2">
-                    <Button variant="outline" size="sm">
-                      Audit
-                    </Button>
-                    {server.trustLevel !== "blocked" && (
-                      <Button variant="outline" size="sm">
-                        Block
-                      </Button>
-                    )}
-                  </div>
+            {mcpServers.length === 0 ? (
+              <Card>
+                <CardContent className="py-8 text-center text-muted-foreground">
+                  No MCP servers found
                 </CardContent>
               </Card>
-            ))}
+            ) : (
+              mcpServers.map((server) => (
+                <Card key={server.id}>
+                  <CardHeader>
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        {trustIcons[server.trustLevel]}
+                        <CardTitle className="text-sm font-medium">
+                          {server.name}
+                        </CardTitle>
+                      </div>
+                      <Badge
+                        className={trustColors[server.trustLevel] ?? ""}
+                      >
+                        {server.trustLevel}
+                      </Badge>
+                    </div>
+                  </CardHeader>
+                  <CardContent className="space-y-2">
+                    <div className="flex justify-between text-sm">
+                      <span className="text-muted-foreground">URL</span>
+                      <span className="max-w-xs truncate font-mono text-xs">
+                        {server.url}
+                      </span>
+                    </div>
+                    <div className="flex justify-between text-sm">
+                      <span className="text-muted-foreground">Verified</span>
+                      <span>{server.verified ? "Yes" : "No"}</span>
+                    </div>
+                    <div className="flex justify-between text-sm">
+                      <span className="text-muted-foreground">Last Audit</span>
+                      <span className="text-xs">
+                        {server.lastAuditAt
+                          ? formatTimestamp(server.lastAuditAt)
+                          : "Never"}
+                      </span>
+                    </div>
+                    <div className="text-sm">
+                      <span className="text-muted-foreground">
+                        Allowed Tools:
+                      </span>
+                      <div className="mt-1 flex flex-wrap gap-1">
+                        {server.allowedTools.length > 0 ? (
+                          server.allowedTools.map((tool) => (
+                            <Badge key={tool} variant="outline" className="text-xs">
+                              {tool}
+                            </Badge>
+                          ))
+                        ) : (
+                          <span className="text-xs text-muted-foreground">
+                            None (all blocked)
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                    <div className="flex gap-2 pt-2">
+                      <Button variant="outline" size="sm">
+                        Audit
+                      </Button>
+                      {server.trustLevel !== "blocked" && (
+                        <Button variant="outline" size="sm">
+                          Block
+                        </Button>
+                      )}
+                    </div>
+                  </CardContent>
+                </Card>
+              ))
+            )}
           </div>
         </TabsContent>
 
@@ -492,24 +424,33 @@ export default function ToolsMonitorPage() {
               </CardHeader>
               <CardContent>
                 <div className="flex items-end gap-2" data-testid="calls-chart">
-                  {MOCK_STATS.toolCallsPerDay.map((d) => (
-                    <div key={d.day} className="flex flex-col items-center gap-1">
+                  {stats && totalCalls > 0 ? (
+                    <div className="flex flex-col items-center gap-1">
                       <div className="flex flex-col items-center">
                         <span className="text-xs text-muted-foreground">
-                          {d.calls}
+                          {totalCalls}
                         </span>
                         <div
                           className="w-8 rounded-t bg-blue-500"
-                          style={{ height: `${(d.calls / 80) * 120}px` }}
+                          style={{ height: "120px" }}
                         />
                         <div
                           className="w-8 rounded-b bg-red-500"
-                          style={{ height: `${(d.blocked / 80) * 120}px` }}
+                          style={{
+                            height:
+                              totalCalls > 0
+                                ? `${Math.max((blockedCalls / totalCalls) * 120, 2)}px`
+                                : "0px",
+                          }}
                         />
                       </div>
-                      <span className="text-xs">{d.day}</span>
+                      <span className="text-xs">Total</span>
                     </div>
-                  ))}
+                  ) : (
+                    <p className="py-8 text-center text-muted-foreground w-full">
+                      No chart data available
+                    </p>
+                  )}
                 </div>
                 <div className="mt-3 flex gap-4 text-xs">
                   <div className="flex items-center gap-1">
@@ -540,25 +481,38 @@ export default function ToolsMonitorPage() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {MOCK_STATS.topRiskyTools.map((tool) => (
-                      <TableRow key={tool.name}>
-                        <TableCell className="font-mono text-sm">
-                          {tool.name}
-                        </TableCell>
-                        <TableCell>{tool.calls}</TableCell>
-                        <TableCell>
-                          <div className="flex items-center gap-2">
-                            <div className="h-2 w-16 rounded-full bg-muted">
-                              <div
-                                className="h-2 rounded-full bg-red-500"
-                                style={{ width: `${tool.blockedRate}%` }}
-                              />
-                            </div>
-                            <span className="text-sm">{tool.blockedRate}%</span>
-                          </div>
+                    {riskyTools.length === 0 ? (
+                      <TableRow>
+                        <TableCell
+                          colSpan={3}
+                          className="py-8 text-center text-muted-foreground"
+                        >
+                          No risky tool data available
                         </TableCell>
                       </TableRow>
-                    ))}
+                    ) : (
+                      riskyTools.map((tool) => (
+                        <TableRow key={tool.name}>
+                          <TableCell className="font-mono text-sm">
+                            {tool.name}
+                          </TableCell>
+                          <TableCell>{tool.calls}</TableCell>
+                          <TableCell>
+                            <div className="flex items-center gap-2">
+                              <div className="h-2 w-16 rounded-full bg-muted">
+                                <div
+                                  className="h-2 rounded-full bg-red-500"
+                                  style={{ width: `${tool.blockedRate}%` }}
+                                />
+                              </div>
+                              <span className="text-sm">
+                                {tool.blockedRate}%
+                              </span>
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      ))
+                    )}
                   </TableBody>
                 </Table>
               </CardContent>

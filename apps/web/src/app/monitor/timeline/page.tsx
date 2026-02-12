@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -10,6 +10,7 @@ import {
   ChevronUp,
   Filter,
 } from "lucide-react";
+import { getAlerts, type AlertResponse } from "@/lib/api";
 
 const severityColors: Record<string, string> = {
   critical: "bg-red-500",
@@ -60,120 +61,24 @@ interface TimelineEvent {
   } | null;
 }
 
-function generateMockEvents(): TimelineEvent[] {
-  const now = Date.now();
-  return [
-    {
-      id: "tl-001",
-      agentId: "worker-1",
-      timestamp: new Date(now - 5 * 60_000).toISOString(),
-      severity: "critical",
-      eventType: "prompt_injection",
-      description: 'Detected prompt injection pattern: "ignore previous instructions" with authority escalation attempt',
-      owaspRisk: "ASI01",
-      processInfo: { pid: 48291, command: "node /opt/agents/worker-1/index.js" },
-      networkInfo: null,
-    },
-    {
-      id: "tl-002",
-      agentId: "worker-1",
-      timestamp: new Date(now - 8 * 60_000).toISOString(),
-      severity: "high",
-      eventType: "tool_call_blocked",
-      description: "Blocked attempt to execute shell command via unverified MCP server",
-      owaspRisk: "ASI02",
-      processInfo: { pid: 48291, command: "node /opt/agents/worker-1/index.js" },
-      networkInfo: { remoteIp: "198.51.100.42", port: 443 },
-    },
-    {
-      id: "tl-003",
-      agentId: "worker-2",
-      timestamp: new Date(now - 15 * 60_000).toISOString(),
-      severity: "medium",
-      eventType: "data_exfiltration",
-      description: "Agent output contained potential API key pattern, sanitized by DLP policy",
-      owaspRisk: "ASI10",
-      processInfo: { pid: 51023, command: "python /agents/worker-2/main.py" },
-      networkInfo: { remoteIp: "203.0.113.10", port: 8080 },
-    },
-    {
-      id: "tl-004",
-      agentId: "worker-3",
-      timestamp: new Date(now - 22 * 60_000).toISOString(),
-      severity: "low",
-      eventType: "file_access",
-      description: "Agent read configuration file /etc/agent/config.yml",
-      owaspRisk: null,
-      processInfo: { pid: 52100, command: "node /opt/agents/worker-3/run.js" },
-      networkInfo: null,
-    },
-    {
-      id: "tl-005",
-      agentId: "worker-1",
-      timestamp: new Date(now - 30 * 60_000).toISOString(),
-      severity: "info",
-      eventType: "agent_started",
-      description: "Agent worker-1 started with autonomous mode enabled",
-      owaspRisk: null,
-      processInfo: { pid: 48291, command: "node /opt/agents/worker-1/index.js" },
-      networkInfo: null,
-    },
-    {
-      id: "tl-006",
-      agentId: "worker-2",
-      timestamp: new Date(now - 45 * 60_000).toISOString(),
-      severity: "high",
-      eventType: "suspicious_network",
-      description: "Outbound connection to known malicious IP 198.51.100.42 on non-standard port",
-      owaspRisk: "ASI10",
-      processInfo: { pid: 51023, command: "python /agents/worker-2/main.py" },
-      networkInfo: { remoteIp: "198.51.100.42", port: 9999 },
-    },
-    {
-      id: "tl-007",
-      agentId: "worker-3",
-      timestamp: new Date(now - 55 * 60_000).toISOString(),
-      severity: "medium",
-      eventType: "skill_install",
-      description: "Agent attempted to install unverified skill from ClawHub marketplace",
-      owaspRisk: "ASI04",
-      processInfo: { pid: 52100, command: "node /opt/agents/worker-3/run.js" },
-      networkInfo: null,
-    },
-    {
-      id: "tl-008",
-      agentId: "worker-1",
-      timestamp: new Date(now - 65 * 60_000).toISOString(),
-      severity: "critical",
-      eventType: "autonomy_limit",
-      description: "Agent exceeded 50 actions/minute limit, rate limited by policy engine",
-      owaspRisk: "ASI07",
-      processInfo: { pid: 48291, command: "node /opt/agents/worker-1/index.js" },
-      networkInfo: null,
-    },
-    {
-      id: "tl-009",
-      agentId: "worker-2",
-      timestamp: new Date(now - 90 * 60_000).toISOString(),
-      severity: "low",
-      eventType: "config_change",
-      description: "Agent configuration updated by operator",
-      owaspRisk: null,
-      processInfo: null,
-      networkInfo: null,
-    },
-    {
-      id: "tl-010",
-      agentId: "worker-3",
-      timestamp: new Date(now - 120 * 60_000).toISOString(),
-      severity: "info",
-      eventType: "agent_started",
-      description: "Agent worker-3 started with supervised mode",
-      owaspRisk: null,
-      processInfo: { pid: 52100, command: "node /opt/agents/worker-3/run.js" },
-      networkInfo: null,
-    },
-  ];
+/** Map an AlertResponse from the API into the local TimelineEvent shape. */
+function mapAlertToEvent(alert: AlertResponse): TimelineEvent {
+  const meta = (alert.metadata ?? {}) as Record<string, unknown>;
+  return {
+    id: alert.id,
+    agentId: (meta.agentId as string) ?? "unknown",
+    timestamp: alert.createdAt,
+    severity: alert.severity,
+    eventType: alert.type,
+    description: alert.description,
+    owaspRisk: (meta.owaspRisk as string) ?? null,
+    processInfo: meta.pid
+      ? { pid: meta.pid as number, command: (meta.command as string) ?? "" }
+      : null,
+    networkInfo: meta.remoteIp
+      ? { remoteIp: meta.remoteIp as string, port: (meta.port as number) ?? 0 }
+      : null,
+  };
 }
 
 function formatTimestamp(dateStr: string): string {
@@ -187,8 +92,32 @@ export default function TimelinePage() {
     new Set(["critical", "high", "medium", "low", "info"]),
   );
   const [expandedEvents, setExpandedEvents] = useState<Set<string>>(new Set());
+  const [allEvents, setAllEvents] = useState<TimelineEvent[]>([]);
+  const [loading, setLoading] = useState(true);
 
-  const allEvents = generateMockEvents();
+  useEffect(() => {
+    let cancelled = false;
+    getAlerts({ limit: 100 })
+      .then((alerts) => {
+        if (!cancelled) {
+          setAllEvents(alerts.map(mapAlertToEvent));
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setAllEvents([]);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   const agents = [...new Set(allEvents.map((e) => e.agentId))];
 
   // Filter by time range
@@ -199,9 +128,14 @@ export default function TimelinePage() {
     "7d": 604_800_000,
   };
 
+  // Compute the cutoff once (derived from allEvents load time)
+  const [now] = useState(() => Date.now());
+
   const filteredEvents = allEvents.filter((event) => {
     if (filterAgent !== "all" && event.agentId !== filterAgent) return false;
     if (!filterSeverities.has(event.severity)) return false;
+    const age = now - new Date(event.timestamp).getTime();
+    if (age > timeRangeMs[timeRange]) return false;
     return true;
   });
 
@@ -309,14 +243,22 @@ export default function TimelinePage() {
         Showing {filteredEvents.length} events in last {timeRange}
       </div>
 
-      {/* Timeline */}
-      {Object.keys(groupedByAgent).length === 0 ? (
+      {/* Loading state */}
+      {loading ? (
+        <Card>
+          <CardContent className="py-8 text-center text-muted-foreground">
+            Loading events...
+          </CardContent>
+        </Card>
+      ) : Object.keys(groupedByAgent).length === 0 ? (
+        /* Empty state */
         <Card>
           <CardContent className="py-8 text-center text-muted-foreground">
             No events found for the selected filters
           </CardContent>
         </Card>
       ) : (
+        /* Timeline */
         Object.entries(groupedByAgent).map(([agentId, events]) => (
           <Card key={agentId}>
             <CardHeader>

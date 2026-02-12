@@ -248,7 +248,7 @@ export default function LandingPage() {
           <Link href="/disclaimer" className="hover:text-foreground transition-colors">Disclaimer</Link>
         </nav>
         <p className="mt-3 text-muted-foreground/60">
-          &copy; {new Date().getFullYear()} ClawSecurity. All rights reserved. Scan results and
+          &copy; {new Date().getFullYear()} AltLayer. All rights reserved. Scan results and
           patches are informational only. Use at your own risk.
         </p>
       </footer>

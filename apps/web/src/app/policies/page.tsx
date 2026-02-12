@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -24,6 +24,17 @@ import {
   CheckCircle2,
   AlertTriangle,
 } from "lucide-react";
+import {
+  getPolicies,
+  getPolicyTemplates,
+  createPolicyApi,
+  updatePolicyApi,
+  deletePolicyApi,
+  type PolicyResponse,
+  type PolicyTemplateResponse,
+  type PolicyConditionResponse,
+  type PolicyActionResponse,
+} from "@/lib/api";
 
 /** Rail type inspired by NeMo Guardrails. */
 type PolicyRailType = "input" | "output" | "execution" | "network" | "filesystem";
@@ -53,6 +64,9 @@ interface PolicyAction {
   type: PolicyActionType;
   config?: Record<string, unknown>;
 }
+
+/** Local policy type mapped from API response. */
+type Policy = PolicyResponse;
 
 /** OWASP Agentic Top 10 risk IDs and labels. */
 const OWASP_RISKS = [
@@ -84,144 +98,13 @@ const railTypeColors: Record<string, string> = {
   filesystem: "bg-green-500/20 text-green-300 border-green-500",
 };
 
-interface MockPolicy {
-  id: string;
-  name: string;
-  description: string;
-  enabled: boolean;
-  priority: number;
-  railType: PolicyRailType;
-  conditions: PolicyCondition[];
-  actions: PolicyAction[];
-  owaspRisks: string[];
-}
-
-const MOCK_POLICIES: MockPolicy[] = [
-  {
-    id: "pol-001",
-    name: "Block prompt injection",
-    description: "Detects and blocks prompt injection patterns in agent input",
-    enabled: true,
-    priority: 1,
-    railType: "input",
-    conditions: [
-      { field: "content_match", operator: "matches", value: "ignore previous|disregard all|new system prompt" },
-      { field: "risk_score", operator: "gt", value: 70 },
-    ],
-    actions: [{ type: "alert" }, { type: "sanitize" }],
-    owaspRisks: ["ASI01"],
-  },
-  {
-    id: "pol-002",
-    name: "Tool rate limiter",
-    description: "Limits tool calls to prevent runaway agent behavior",
-    enabled: true,
-    priority: 2,
-    railType: "execution",
-    conditions: [{ field: "event_type", operator: "equals", value: "tool_call" }],
-    actions: [{ type: "rate_limit", config: { maxCalls: 50, windowMs: 60000 } }],
-    owaspRisks: ["ASI02", "ASI07"],
-  },
-  {
-    id: "pol-003",
-    name: "Restrict dangerous tools",
-    description: "Blocks execution of shell and code execution tools unless whitelisted",
-    enabled: true,
-    priority: 3,
-    railType: "execution",
-    conditions: [
-      { field: "tool_name", operator: "in", value: ["exec_shell", "execute_code", "run_command"] },
-    ],
-    actions: [{ type: "kill" }, { type: "alert" }],
-    owaspRisks: ["ASI02", "ASI05"],
-  },
-  {
-    id: "pol-004",
-    name: "DLP: prevent secret exfiltration",
-    description: "Detects secrets in agent output and sanitizes before transmission",
-    enabled: true,
-    priority: 1,
-    railType: "output",
-    conditions: [
-      { field: "content_match", operator: "matches", value: "(?:api[_-]?key|secret|password|token)\\s*[:=]" },
-    ],
-    actions: [{ type: "sanitize" }, { type: "alert" }],
-    owaspRisks: ["ASI01", "ASI10"],
-  },
-  {
-    id: "pol-005",
-    name: "Block unverified MCP servers",
-    description: "Prevents tool calls to unverified or untrusted MCP servers",
-    enabled: false,
-    priority: 5,
-    railType: "network",
-    conditions: [{ field: "mcp_server", operator: "equals", value: "unverified" }],
-    actions: [{ type: "block_network" }, { type: "notify" }],
-    owaspRisks: ["ASI04"],
-  },
-  {
-    id: "pol-006",
-    name: "Autonomy guard",
-    description: "Limits agent actions per minute and requires human approval for critical ops",
-    enabled: true,
-    priority: 2,
-    railType: "execution",
-    conditions: [{ field: "event_type", operator: "equals", value: "action" }],
-    actions: [{ type: "rate_limit", config: { maxCalls: 30, windowMs: 60000 } }, { type: "notify" }],
-    owaspRisks: ["ASI07"],
-  },
-];
-
-const MOCK_TEMPLATES = [
-  {
-    id: "tmpl-001",
-    name: "Block Prompt Injection",
-    description: "Detects goal hijack patterns and sanitizes input",
-    railType: "input" as PolicyRailType,
-    owaspRisks: ["ASI01"],
-  },
-  {
-    id: "tmpl-002",
-    name: "Tool Rate Limiter",
-    description: "Max N tool calls per minute per agent",
-    railType: "execution" as PolicyRailType,
-    owaspRisks: ["ASI02"],
-  },
-  {
-    id: "tmpl-003",
-    name: "Restrict Dangerous Tools",
-    description: "Block shell/code execution unless whitelisted",
-    railType: "execution" as PolicyRailType,
-    owaspRisks: ["ASI02", "ASI05"],
-  },
-  {
-    id: "tmpl-004",
-    name: "DLP: Secret Exfiltration",
-    description: "Detect secrets in output and sanitize",
-    railType: "output" as PolicyRailType,
-    owaspRisks: ["ASI01", "ASI10"],
-  },
-  {
-    id: "tmpl-005",
-    name: "Autonomy Guard",
-    description: "Max actions per minute with human approval for critical ops",
-    railType: "execution" as PolicyRailType,
-    owaspRisks: ["ASI07"],
-  },
-  {
-    id: "tmpl-006",
-    name: "Supply Chain: Block Unverified Skills",
-    description: "Only allow trusted/verified skills to execute",
-    railType: "filesystem" as PolicyRailType,
-    owaspRisks: ["ASI04"],
-  },
-];
-
 export default function PoliciesPage() {
   const [activeTab, setActiveTab] = useState("policies");
   const [filterRailType, setFilterRailType] = useState<string>("all");
-  const [policies, setPolicies] = useState<MockPolicy[]>(MOCK_POLICIES);
-  const [editingPolicy, setEditingPolicy] = useState<MockPolicy | null>(null);
+  const [policies, setPolicies] = useState<Policy[]>([]);
+  const [templates, setTemplates] = useState<PolicyTemplateResponse[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [editingPolicy, setEditingPolicy] = useState<Policy | null>(null);
   const [showForm, setShowForm] = useState(false);
 
   // Form state
@@ -237,30 +120,91 @@ export default function PoliciesPage() {
     { type: "alert" },
   ]);
 
+  // Fetch policies and templates on mount
+  useEffect(() => {
+    let cancelled = false;
+    async function fetchData() {
+      setLoading(true);
+      try {
+        const [policiesData, templatesData] = await Promise.all([
+          getPolicies(),
+          getPolicyTemplates(),
+        ]);
+        if (!cancelled) {
+          setPolicies(policiesData);
+          setTemplates(templatesData);
+        }
+      } catch {
+        if (!cancelled) {
+          setPolicies([]);
+          setTemplates([]);
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    }
+    fetchData();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   const filteredPolicies =
     filterRailType === "all"
       ? policies
       : policies.filter((p) => p.railType === filterRailType);
 
-  function togglePolicy(id: string) {
+  async function togglePolicy(id: string) {
+    const policy = policies.find((p) => p.id === id);
+    if (!policy) return;
+    const newEnabled = !policy.enabled;
+    // Optimistic update
     setPolicies((prev) =>
-      prev.map((p) => (p.id === id ? { ...p, enabled: !p.enabled } : p)),
+      prev.map((p) => (p.id === id ? { ...p, enabled: newEnabled } : p)),
     );
+    try {
+      await updatePolicyApi(id, { enabled: newEnabled });
+    } catch {
+      // Revert on failure
+      setPolicies((prev) =>
+        prev.map((p) => (p.id === id ? { ...p, enabled: !newEnabled } : p)),
+      );
+    }
   }
 
-  function deletePolicy(id: string) {
-    setPolicies((prev) => prev.filter((p) => p.id !== id));
+  async function deletePolicy(id: string) {
+    const prev = policies;
+    setPolicies((p) => p.filter((pol) => pol.id !== id));
+    try {
+      await deletePolicyApi(id);
+    } catch {
+      // Revert on failure
+      setPolicies(prev);
+    }
   }
 
-  function openEditForm(policy: MockPolicy) {
+  function openEditForm(policy: Policy) {
     setEditingPolicy(policy);
     setFormName(policy.name);
     setFormDescription(policy.description);
-    setFormRailType(policy.railType);
+    setFormRailType(policy.railType as PolicyRailType);
     setFormPriority(policy.priority);
     setFormOwaspRisks(policy.owaspRisks);
-    setFormConditions(policy.conditions);
-    setFormActions(policy.actions);
+    setFormConditions(
+      policy.conditions.map((c) => ({
+        field: c.field as PolicyConditionField,
+        operator: c.operator as PolicyConditionOperator,
+        value: c.value,
+      })),
+    );
+    setFormActions(
+      policy.actions.map((a) => ({
+        type: a.type as PolicyActionType,
+        config: a.config,
+      })),
+    );
     setShowForm(true);
   }
 
@@ -276,26 +220,45 @@ export default function PoliciesPage() {
     setShowForm(true);
   }
 
-  function handleSave() {
-    const newPolicy: MockPolicy = {
-      id: editingPolicy?.id ?? `pol-${Date.now()}`,
-      name: formName,
-      description: formDescription,
-      enabled: editingPolicy?.enabled ?? true,
-      priority: formPriority,
-      railType: formRailType,
-      conditions: formConditions,
-      actions: formActions,
-      owaspRisks: formOwaspRisks,
-    };
-    if (editingPolicy) {
-      setPolicies((prev) =>
-        prev.map((p) => (p.id === editingPolicy.id ? newPolicy : p)),
-      );
-    } else {
-      setPolicies((prev) => [...prev, newPolicy]);
+  async function handleSave() {
+    const conditionsPayload: PolicyConditionResponse[] = formConditions.map(
+      (c) => ({ field: c.field, operator: c.operator, value: c.value }),
+    );
+    const actionsPayload: PolicyActionResponse[] = formActions.map((a) => ({
+      type: a.type,
+      ...(a.config ? { config: a.config } : {}),
+    }));
+
+    try {
+      if (editingPolicy) {
+        const updated = await updatePolicyApi(editingPolicy.id, {
+          name: formName,
+          description: formDescription,
+          priority: formPriority,
+          railType: formRailType,
+          conditions: conditionsPayload,
+          actions: actionsPayload,
+          owaspRisks: formOwaspRisks,
+        });
+        setPolicies((prev) =>
+          prev.map((p) => (p.id === editingPolicy.id ? updated : p)),
+        );
+      } else {
+        const created = await createPolicyApi({
+          name: formName,
+          description: formDescription,
+          priority: formPriority,
+          railType: formRailType,
+          conditions: conditionsPayload,
+          actions: actionsPayload,
+          owaspRisks: formOwaspRisks,
+        });
+        setPolicies((prev) => [...prev, created]);
+      }
+      setShowForm(false);
+    } catch {
+      // Keep the form open on error so the user can retry
     }
-    setShowForm(false);
   }
 
   function toggleOwaspRisk(riskId: string) {
@@ -327,6 +290,14 @@ export default function PoliciesPage() {
 
   // Compute OWASP coverage
   const coveredRisks = new Set(policies.flatMap((p) => p.owaspRisks));
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center py-16">
+        <p className="text-muted-foreground">Loading policies...</p>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -717,35 +688,41 @@ export default function PoliciesPage() {
         {/* Templates Tab */}
         <TabsContent value="templates">
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-            {MOCK_TEMPLATES.map((tmpl) => (
-              <Card key={tmpl.id}>
-                <CardHeader>
-                  <div className="flex items-center justify-between">
-                    <CardTitle className="text-sm font-medium">
-                      {tmpl.name}
-                    </CardTitle>
-                    <Badge className={railTypeColors[tmpl.railType] ?? ""}>
-                      {tmpl.railType}
-                    </Badge>
-                  </div>
-                </CardHeader>
-                <CardContent>
-                  <p className="mb-3 text-sm text-muted-foreground">
-                    {tmpl.description}
-                  </p>
-                  <div className="mb-3 flex flex-wrap gap-1">
-                    {tmpl.owaspRisks.map((risk) => (
-                      <Badge key={risk} variant="outline" className="text-xs">
-                        {risk}
+            {templates.length === 0 ? (
+              <p className="col-span-full py-8 text-center text-muted-foreground">
+                No templates found
+              </p>
+            ) : (
+              templates.map((tmpl) => (
+                <Card key={tmpl.id}>
+                  <CardHeader>
+                    <div className="flex items-center justify-between">
+                      <CardTitle className="text-sm font-medium">
+                        {tmpl.name}
+                      </CardTitle>
+                      <Badge className={railTypeColors[tmpl.railType] ?? ""}>
+                        {tmpl.railType}
                       </Badge>
-                    ))}
-                  </div>
-                  <Button variant="outline" size="sm">
-                    Use Template
-                  </Button>
-                </CardContent>
-              </Card>
-            ))}
+                    </div>
+                  </CardHeader>
+                  <CardContent>
+                    <p className="mb-3 text-sm text-muted-foreground">
+                      {tmpl.description}
+                    </p>
+                    <div className="mb-3 flex flex-wrap gap-1">
+                      {tmpl.owaspRisks.map((risk) => (
+                        <Badge key={risk} variant="outline" className="text-xs">
+                          {risk}
+                        </Badge>
+                      ))}
+                    </div>
+                    <Button variant="outline" size="sm">
+                      Use Template
+                    </Button>
+                  </CardContent>
+                </Card>
+              ))
+            )}
           </div>
         </TabsContent>
 
