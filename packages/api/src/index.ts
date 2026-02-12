@@ -18,7 +18,10 @@ import { sync } from "./routes/sync.js";
 import { subscription, plans } from "./routes/subscription.js";
 import { demo } from "./routes/demo.js";
 import { alertRoutes } from "./routes/alerts.js";
+import { policyRoutes } from "./routes/policy.js";
 import { dynamicScanRoutes } from "./routes/dynamic-scan.js";
+import { toolCallRoutes } from "./routes/tool-calls.js";
+import { mcpServerRoutes } from "./routes/mcp-servers.js";
 import { attachWebSocketServer } from "./ws/stream.js";
 import { requestIdMiddleware } from "./middleware/request-id.js";
 import { logger } from "./observability/logger.js";
@@ -57,6 +60,9 @@ app.use("/api/v1/sync/*", requireAuth);
 app.use("/api/v1/subscription/*", requireAuth);
 app.use("/api/v1/alerts/*", requireAuth);
 app.use("/api/v1/dynamic/*", requireAuth);
+app.use("/api/v1/policies/*", requireAuth);
+app.use("/api/v1/tools/*", requireAuth);
+app.use("/api/v1/mcp/*", requireAuth);
 
 // Global error handler
 app.onError((err, c) => {
@@ -86,7 +92,10 @@ app.route("/api/v1/sync", sync);
 app.route("/api/v1/subscription", subscription);
 app.route("/api/v1/plans", plans);
 app.route("/api/v1/alerts", alertRoutes);
+app.route("/api/v1/policies", policyRoutes);
 app.route("/api/v1/dynamic", dynamicScanRoutes);
+app.route("/api/v1/tools", toolCallRoutes);
+app.route("/api/v1/mcp", mcpServerRoutes);
 app.route("/api/v1/demo", demo);
 
 // Start server

@@ -24,6 +24,12 @@ export * from "./types/subscription.js";
 // Alert types
 export * from "./types/alert.js";
 
+// Tool call & MCP monitoring types
+export * from "./types/tool-call.js";
+
+// Policy types
+export * from "./types/policy.js";
+
 // Plan constants
 export { PLANS, getPlanByStripePriceId, getPlanLimits } from "./constants/plans.js";
 

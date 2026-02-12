@@ -7,14 +7,18 @@
 
 - Source code: `packages/` (monorepo with pnpm workspaces)
   - `packages/api/` - Hono REST API server + WebSocket + Temporal bridge + billing + webhooks
+    - Dynamic scan routes (`/api/v1/dynamic/*`), alert system (`/api/v1/alerts/*`), policy engine (`/api/v1/policies/*`), tool monitoring (`/api/v1/tools/*`, `/api/v1/mcp/*`)
   - `packages/scanner/` - Security scanner orchestrator (Semgrep, Trivy, osv-scanner) + 12 custom rules
   - `packages/fixer/` - Remediation engine (patch generation, verification, LOC counting)
   - `packages/payment/` - Stripe subscriptions + USDC on Base L2
   - `packages/worker/` - Temporal workflows + E2B sandbox + scheduled scans + log streaming
   - `packages/cli/` - `clawsec` CLI tool (scan, fix, report commands)
   - `packages/shared/` - Shared types, DB schema, Drizzle migrations
+    - Types: alert, IoEvent, Policy, ToolCall, McpServer, desktop, payment, subscription, scanner, api, common
 - Infrastructure: `infra/docker/` (Dockerfiles), `.github/workflows/` (CI)
 - Desktop: `apps/desktop/` (Tauri 2 -- Rust backend + React frontend)
+  - Rust modules (19): watcher, process_monitor, network_inspector, scanner, skill_scanner, secret_detector, db, sync, rules, tray, commands, monitor_loop, event_bus, alert_pipeline, quarantine, protection, output_monitor, proc_linux, main
+  - React pages (8): Dashboard, Monitor, Findings, Alerts, Quarantine, Activity, Rules, Settings
 - Frontend: `apps/web/` (Next.js 16 + shadcn/ui + Tailwind CSS v4)
 - Smart contracts: `contracts/` (Foundry + Solidity)
 - Agent config: `.claude/`, `.agents/`
@@ -93,6 +97,12 @@
 - **Auth:** JWT (jose) + API key middleware, bcryptjs password hashing (`packages/api/src/middleware/auth.ts`)
 - **Observability:** Pino structured logging + Prometheus metrics (prom-client) (`packages/api/src/observability/`)
 - **Security:** CSP/HSTS/X-Frame-Options headers, rate limiting, audit logging (`packages/api/src/middleware/`)
+- **Live Monitoring:** Event bus (tokio broadcast) + alert pipeline (dedup + action determination) + monitor loop (4 concurrent tasks: process/network/output/event consumer) (`apps/desktop/src-tauri/src/`)
+- **I/O Interception:** Dynamic scan service ingests agent events, runs sensitive data detection (30+ secret patterns, PII, financial data), creates alerts (`packages/api/src/services/dynamic-scan-service.ts`)
+- **Skill Security:** Skill scanner with trust levels (Trusted/Verified/Unknown/Quarantined/Blocked) and quarantine system (SIGSTOP/SIGCONT/SIGKILL) (`apps/desktop/src-tauri/src/skill_scanner.rs`, `quarantine.rs`)
+- **Policy Engine:** Programmable rails (input/output/execution/network/filesystem), condition-action evaluation, OWASP Agentic Top 10 mapping, pre-built templates (`packages/api/src/services/policy-service.ts`)
+- **MCP/Tool Monitoring:** Tool registry with risk levels, parameter validation rules, MCP server trust levels, rate limiting (`packages/api/src/routes/tool-calls.ts`, `mcp-servers.ts`)
+- **Desktop Agent:** Tauri 2 with 19 Rust modules, 24 IPC commands, offline-first SQLite + cloud sync, event-driven architecture (`apps/desktop/`)
 
 ## Phase Completion Status
 
@@ -111,3 +121,4 @@
 - Phase 13 (Desktop Agent): Done -- Tauri 2 desktop agent (ClawSec Guard) with Rust backend (11 modules: file watcher, process monitor, network inspector, scanner, skill scanner, SQLite DB, cloud sync, rule updater, system tray, IPC commands), React frontend (5 pages, 5 components, zustand store), Anthropic zero-day detection rules (3 Semgrep rules), rule registry with YAML loading and REST API, cloud sync endpoints (findings + activity), desktop types in shared package, finding source/fingerprint columns, agent activity log + rule versions tables, 1219 tests
 - Phase 14 (Test Expansion): Done -- deep test coverage across all packages: desktop (+120 tests: all pages/components), web (+127 tests: hooks/components), API (+58 tests: sync service, queue connection, edge cases), backend (+107 tests: worker/payment/scanner/shared), 1632 tests
 - Phase 15 (Subscription Billing): Done -- converted from $0.01/LOC per-fix pricing to SaaS subscription tiers (Free/Pro/Enterprise). Stripe recurring subscriptions + USDC crypto option. Subscription DB schema, plan constants, subscription service + middleware + routes, webhook handling, CLI/desktop/web subscription gating, pricing page, billing management, 1749 tests
+- Phase 16 (CrowdStrike-Level Security): Done -- Policy engine (programmable rails with 5 rail types, condition-action evaluation, pre-built templates, OWASP Agentic Top 10 mapping), expanded prompt injection detection (50+ patterns across 6 categories), DLP patterns (30+ secret/PII/financial detectors), tool call monitoring (registry, parameter validation, rate limiting), MCP server registry (trust levels, audit trail), web dashboard (alert detail, policy management, tool/MCP monitor, timeline), README rewrite as "CrowdStrike for AI Agents", CLAUDE.md update

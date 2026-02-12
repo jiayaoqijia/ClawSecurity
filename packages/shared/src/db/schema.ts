@@ -213,6 +213,21 @@ export const alerts = pgTable("alerts", {
   updatedAt: timestamp("updated_at").defaultNow(),
 });
 
+export const policies = pgTable("policies", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  description: text("description"),
+  enabled: boolean("enabled").notNull().default(true),
+  priority: integer("priority").notNull().default(0),
+  railType: text("rail_type").notNull(),
+  conditions: jsonb("conditions").notNull(),
+  actions: jsonb("actions").notNull(),
+  scope: jsonb("scope"),
+  owaspRisks: jsonb("owasp_risks"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
 export const ioEvents = pgTable("io_events", {
   id: text("id").primaryKey(),
   userId: text("user_id")

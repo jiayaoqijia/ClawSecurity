@@ -3,12 +3,14 @@
 mod alert_pipeline;
 mod commands;
 mod db;
+mod dlp_patterns;
 mod event_bus;
 mod monitor_loop;
 mod network_inspector;
 mod output_monitor;
 mod proc_linux;
 mod process_monitor;
+mod prompt_injection;
 mod protection;
 mod quarantine;
 mod rules;

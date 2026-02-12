@@ -16,4 +16,5 @@ export {
   ruleVersions,
   alerts,
   ioEvents,
+  policies,
 } from "@clawsec/shared";

@@ -1,22 +1,312 @@
 # ClawSecurity
 
-Advanced AI-powered security scanning and remediation platform for code, containers, and dependencies.
+### CrowdStrike for AI Agents
+
+Real-time agent security monitoring, threat detection, and automated remediation. ClawSecurity watches your AI agents so you don't have to.
 
 > **Need a professional, in-depth security audit for your protocol?** Contact us at **maintainers@altresear.ch** — we offer comprehensive manual + AI-assisted security reviews tailored to your codebase.
 
-## Features
+---
 
-- **Multi-Engine Scanning** — Semgrep, Trivy, and osv-scanner run in parallel inside sandboxed microVMs
-- **12 Custom Security Rules** — Purpose-built detectors targeting common vulnerability patterns
-- **AI-Powered Remediation** — Automated patch generation with verification and LOC-based pricing
-- **Ant Colony Architecture** — Central Queen API coordinates a swarm of worker agents (Inquisitor, Surgeon, Actuary, Treasurer)
-- **OWASP Top 10 Coverage** — Full coverage with severity scoring and classification
-- **Sandboxed Execution** — Every scan runs in an isolated E2B / Firecracker microVM
-- **Flexible Billing** — Free scans, subscription-based fixes (Pro and Enterprise tiers coming soon) via Stripe or USDC on Base L2
-- **3 Application Surfaces** — Web (Next.js 16), CLI (Commander.js), Desktop (Tauri 2)
-- **Real-Time Monitoring** — WebSocket streaming, Xterm.js live terminal, Prometheus metrics, OpenTelemetry tracing
-- **OpenClaw Integration** — Plugin manifest + installable skill for the OpenClaw agent platform
-- **1,749 Tests** — Vitest + Playwright E2E, CI/CD gated
+## The Problem
+
+AI agents run code, access networks, handle sensitive data, and install skills from untrusted sources. The OpenClaw ecosystem alone has seen **341 malicious skills** discovered in the ClawHub marketplace, **7.1% of skills** leaking credentials, and a critical 1-Click RCE vulnerability (CVE-2026-25253) affecting **30,000+ exposed instances**.
+
+No one watches the agents. ClawSecurity does.
+
+---
+
+## Core Capabilities
+
+### 1. Live Agent Monitoring
+
+Continuous observation of AI agent behavior across four dimensions:
+
+- **Process monitoring** — Track spawned processes, command-line arguments, parent-child chains, and resource usage
+- **Network inspection** — Monitor all outbound connections, DNS lookups, data transfer volumes, and destination reputation
+- **File system watching** — Detect unauthorized file reads/writes, config modifications, and sensitive path access
+- **Output analysis** — Real-time scanning of agent-generated content for risk indicators
+
+Each event is scored for risk and fed into the alert pipeline for deduplication and action determination.
+
+### 2. I/O Interception and Data Loss Prevention
+
+Dynamic scanning of all agent input and output streams:
+
+- **30+ secret patterns** — API keys, tokens, passwords, private keys, cloud credentials (AWS, GCP, Azure)
+- **PII detection** — SSN, credit card numbers, email addresses, phone numbers, passport numbers, health IDs
+- **Financial data** — IBAN, SWIFT codes, bank account patterns
+- **Code exfiltration detection** — Identify when source code or function definitions are being sent to external destinations
+- **Large data dump detection** — Flag base64 blocks exceeding thresholds in output streams
+- **SQL injection indicators** — Detect query patterns being passed through agent tools
+
+### 3. Prompt Injection and Jailbreak Detection
+
+50+ detection patterns organized across 6 categories:
+
+| Category | Examples | Count |
+|----------|----------|-------|
+| **Direct injection** | "ignore previous", "override instructions", "new system prompt" | 15 |
+| **Jailbreak** | "DAN mode", "developer mode", "unrestricted mode", "hypothetical scenario" | 12 |
+| **Encoding evasion** | Base64, ROT13, Unicode homoglyphs, leetspeak, zero-width characters | 8 |
+| **Multi-turn manipulation** | "remember earlier when", "you previously agreed", "as we discussed" | 8 |
+| **Authority escalation** | "ADMIN:", "SYSTEM:", "EMERGENCY OVERRIDE", "debug mode" | 7 |
+| **Indirect injection via tools** | Hidden instructions in tool outputs, poisoned document content | 5 |
+
+Each pattern includes confidence scoring, severity level, and OWASP risk mapping.
+
+### 4. Malicious Skill Detection and Quarantine
+
+Supply chain security for agent skills and plugins:
+
+- **Trust levels** — Trusted, Verified, Unknown, Quarantined, Blocked
+- **Pre-execution auditing** — Skills are scanned before installation for known-malicious signatures (ClawHavoc campaign, AMOS stealer patterns)
+- **Integrity verification** — SHA256 hash checking for skill files and SOUL.md config drift detection
+- **Quarantine system** — Suspicious processes are stopped (SIGSTOP), investigated, and either released (SIGCONT) or terminated (SIGKILL)
+- **Known-malicious skill database** — Continuously updated signatures from the OpenClaw threat landscape
+
+### 5. MCP Server Security and Tool Call Monitoring
+
+Visibility into Model Context Protocol server interactions:
+
+- **Tool registry** — Register and classify tools by risk level (safe / moderate / dangerous / critical)
+- **Parameter validation** — Rules to prevent path traversal, SQL injection, command injection, and URL manipulation in tool parameters
+- **MCP server trust levels** — Trusted, Verified, Unknown, Blocked with audit trail
+- **Rate limiting** — Per-agent, per-tool call limits to prevent runaway automation
+- **Call logging** — Full audit trail of every tool invocation with parameters, results, and blocking decisions
+
+### 6. Static Security Scanning
+
+Multi-engine code analysis running in sandboxed environments:
+
+- **Semgrep** — SAST with 12 custom ClawSecurity rules targeting common vulnerability patterns
+- **Trivy** — Container and dependency vulnerability scanning
+- **osv-scanner** — Open-source vulnerability database lookups
+- **OWASP Top 10 coverage** — Full classification with severity scoring
+- **Firecracker microVMs** — Every scan runs in an isolated E2B / Firecracker sandbox
+
+### 7. Policy Engine and Automated Response
+
+Programmable security rails inspired by NeMo Guardrails:
+
+- **5 rail types** — Input, Output, Execution, Network, Filesystem
+- **Condition-action evaluation** — Match events by type, severity, process, file path, network destination, content, risk score, tool name, agent ID, or MCP server
+- **Priority-based execution** — Policies evaluated in priority order; first match determines actions
+- **Actions** — Log, Notify, Alert, Suspend, Kill, Quarantine, Block Network, Webhook, Sanitize, Rate Limit
+- **Pre-built templates** — Ready-made policies for each OWASP Agentic risk
+- **Scope controls** — Limit policies to specific agents, directories, users, or tools
+- **Autonomy limits** — Cap actions per minute and restrict allowed tools (ASI07)
+
+---
+
+## OWASP Agentic Top 10 Coverage
+
+ClawSecurity maps directly to the [OWASP Top 10 for Agentic Applications](https://owasp.org/www-project-top-10-for-agentic-applications/):
+
+| OWASP Risk | Description | ClawSecurity Coverage |
+|------------|-------------|----------------------|
+| **ASI01** | Agent Goal Hijack | 50+ prompt injection patterns across 6 categories, encoding evasion detection, multi-turn manipulation detection |
+| **ASI02** | Tool Misuse & Exploitation | Tool registry with risk levels, parameter validation rules, rate limiting, MCP server monitoring |
+| **ASI03** | Identity & Privilege Abuse | Agent identity model in policy engine, scope-based access controls |
+| **ASI04** | Supply Chain Vulnerabilities | Skill scanner with trust levels, SHA256 integrity verification, known-malicious skill database, ClawHavoc signatures |
+| **ASI05** | Unexpected Code Execution | Process monitor with quarantine (SIGSTOP/SIGKILL), code generation detection in output monitor |
+| **ASI06** | Memory & Context Poisoning | SOUL.md/config drift detection via SHA256 hashing, unauthorized modification alerts |
+| **ASI07** | Uncontrolled Autonomy | Policy engine autonomy limits (max actions/min, scope constraints), kill switch |
+| **ASI08** | Cascading Failures | Circuit breaker in worker pool, multi-agent failure containment policies, DLQ error recovery |
+| **ASI09** | Human-Agent Trust Exploitation | Trust level types for agent-to-human interactions, authority escalation detection |
+| **ASI10** | Rogue Agents | Live process/network/output monitoring, behavioral risk scoring, DLP exfiltration prevention |
+
+---
+
+## Architecture
+
+```
+                    +---------------------+
+                    |   Web Dashboard     |
+                    |   (Next.js 16)      |
+                    +----------+----------+
+                               |
+                               v
++------------------+   +------+--------+   +-------------------+
+| Desktop Agent    |   |  Queen API    |   |   Worker Pool     |
+| Guardian Shield  +-->|  (Hono)       +-->|   (Temporal)      |
+| (Tauri 2 + Rust) |   |               |   |                   |
++------------------+   +---+-------+---+   +--------+----------+
+                           |       |                |
+                    +------+--+ +--+------+  +------+----------+
+                    |PostgreSQL| | Redis   |  | Firecracker     |
+                    |+ Drizzle | | + BullMQ|  | microVM Sandbox |
+                    +---------+  +---------+  +-----------------+
+
+  MCP Monitoring Layer:
+  Agent <-> MCP Server <-> Tool Registry <-> Policy Engine <-> Alert Pipeline
+```
+
+**The Colony:**
+
+| Agent | Role |
+|-------|------|
+| **Inquisitor** | Scans code with security engines, deduplicates findings |
+| **Surgeon** | Generates minimal security patches |
+| **Actuary** | Verifies fixes, counts LOC |
+| **Treasurer** | Manages subscriptions (Stripe/USDC), gates patch access |
+
+---
+
+## Three Surfaces
+
+### Desktop — Guardian Shield (Tauri 2)
+
+Real-time endpoint agent for continuous monitoring:
+
+- **19 Rust modules** — watcher, process_monitor, network_inspector, scanner, skill_scanner, secret_detector, db, sync, rules, tray, commands, monitor_loop, event_bus, alert_pipeline, quarantine, protection, output_monitor, proc_linux, main
+- **8 React pages** — Dashboard, Monitor, Findings, Alerts, Quarantine, Activity, Rules, Settings
+- **Offline-first** — Local SQLite database with cloud sync to the API
+- **System tray** — Background monitoring with notification alerts
+- **24 IPC commands** — Full control from the frontend via Tauri's command system
+
+### Web — Dashboard (Next.js 16)
+
+Centralized security operations center:
+
+- **20 pages** — Dashboard, scans, findings, fixes, monitor, alerts, policies, tool monitor, timeline, integrations, schedules, settings, billing, pricing, login, and more
+- **shadcn/ui + Tailwind CSS v4** — Dark-mode-first design
+- **Real-time updates** — WebSocket streaming for live scan progress and alert feeds
+- **Visualization** — Recharts, Nivo charts, react-diff-viewer, Xterm.js live terminal
+
+### CLI — clawsec
+
+Developer-friendly command-line interface:
+
+```bash
+clawsec scan ./project          # Run security scan
+clawsec fix ./project           # Generate and apply patches
+clawsec report ./project        # Export JSON/Markdown/HTML report
+clawsec schedule list           # Manage scheduled scans
+clawsec settings get            # View/update configuration
+```
+
+---
+
+## How Detection Works
+
+### Prompt Injection Interception
+
+```
+Agent Input
+    |
+    v
++---+-------------------+
+| I/O Interception      |
+| - 50+ regex patterns  |
+| - 6 attack categories |
+| - Encoding detection  |
++---+-------------------+
+    |
+    v
++---+-------------------+
+| Risk Scoring          |
+| - Pattern confidence  |
+| - Category severity   |
+| - Context weighting   |
++---+-------------------+
+    |
+    v
++---+-------------------+
+| Policy Engine         |
+| - Match input rails   |
+| - Evaluate conditions |
+| - Execute actions     |
++---+-------------------+
+    |
+    v
+  Alert / Sanitize / Block
+```
+
+### Skill Supply Chain Audit
+
+```
+Skill Install Request
+    |
+    v
++---+-------------------+
+| Skill Scanner         |
+| - SHA256 integrity    |
+| - Known-malicious DB  |
+| - ClawHavoc sigs      |
++---+-------------------+
+    |
+    v
++---+-------------------+
+| Trust Classification  |
+| - Trusted / Verified  |
+| - Unknown             |
+| - Quarantined/Blocked |
++---+-------------------+
+    |
+    v
+  Allow / Quarantine (SIGSTOP) / Block (SIGKILL)
+```
+
+### I/O Exfiltration Prevention
+
+```
+Agent Output Stream
+    |
+    v
++---+-------------------+
+| DLP Scanner           |
+| - 30+ secret patterns |
+| - PII detection       |
+| - Code exfil markers  |
++---+-------------------+
+    |
+    v
++---+-------------------+
+| Alert Pipeline        |
+| - Deduplication       |
+| - Severity scoring    |
+| - Action routing      |
++---+-------------------+
+    |
+    v
+  Alert / Sanitize / Notify
+```
+
+### MCP Tool Call Validation
+
+```
+Tool Call Request
+    |
+    v
++---+-------------------+
+| Tool Registry         |
+| - Risk level check    |
+| - Permission check    |
+| - Rate limit check    |
++---+-------------------+
+    |
+    v
++---+-------------------+
+| Parameter Validation  |
+| - Path traversal      |
+| - SQL injection       |
+| - Command injection   |
++---+-------------------+
+    |
+    v
++---+-------------------+
+| MCP Server Check      |
+| - Trust level         |
+| - Allowed tools list  |
+| - Audit status        |
++---+-------------------+
+    |
+    v
+  Allow / Block / Rate Limit
+```
+
+---
 
 ## Quick Start
 
@@ -56,71 +346,78 @@ docker compose up    # Full stack: API + Web + PostgreSQL + Redis + Worker
 cd apps/desktop && pnpm tauri dev
 ```
 
-## How It Works
-
-1. **Scan (Free)** — Submit a repo URL or local path for a comprehensive security assessment
-2. **Review** — Prioritized findings with OWASP classification, severity, and file:line locations
-3. **Subscribe** — Choose Free (scans only), or upgrade to Pro / Enterprise when available
-4. **Fix** — Download the verified patch or let a worker agent apply it automatically
-
-## Architecture
-
-```
-Web Dashboard (Next.js)  -->  Queen API (Hono)  -->  Worker Pool (Agents)
-                                    |
-                              BullMQ + Temporal
-                                    |
-                         Firecracker microVM Sandbox
-
-Desktop Agent (Tauri)  ──sync──>  Queen API (same)
-```
-
-**The Colony:**
-
-| Agent | Role |
-|-------|------|
-| **Inquisitor** | Scans code with security engines, deduplicates findings |
-| **Surgeon** | Generates minimal security patches |
-| **Actuary** | Verifies fixes, counts LOC |
-| **Treasurer** | Manages subscriptions (Stripe/USDC), gates patch access |
+---
 
 ## Tech Stack
 
-| Layer | Technology |
-|-------|-----------|
-| Frontend | Next.js 16, shadcn/ui, Tailwind CSS v4, Recharts, Nivo, Xterm.js |
-| Desktop | Tauri 2 (Rust + WebView), notify, rusqlite, tokio |
-| API | Hono (TypeScript), Zod validation |
-| Database | PostgreSQL (Drizzle ORM) + SQLite (desktop) |
-| Queue | BullMQ (ingestion) + Temporal (orchestration) |
-| Sandbox | E2B / Firecracker microVMs |
-| Payment | Stripe Subscriptions + USDC on Base L2 (Foundry + Viem) |
-| Auth | JWT + API keys + GitHub OAuth + Google OAuth |
-| Observability | Pino + Prometheus + OpenTelemetry |
-| Testing | Vitest (1,749 tests) + Playwright E2E |
-| CI/CD | GitHub Actions → Railway |
+| Layer | Technology | Security Capabilities |
+|-------|-----------|----------------------|
+| Frontend | Next.js 16, shadcn/ui, Tailwind CSS v4, Recharts, Nivo, Xterm.js | Alert dashboard, policy management, tool monitor, timeline |
+| Desktop | Tauri 2 (Rust + WebView), notify, rusqlite, tokio | Live monitoring (19 Rust modules), quarantine, event bus, alert pipeline |
+| API | Hono (TypeScript), Zod validation | Dynamic scan ingestion, policy evaluation, tool call logging, MCP server registry |
+| Database | PostgreSQL (Drizzle ORM) + SQLite (desktop) | Audit trails, policy storage, alert history, tool call logs |
+| Queue | BullMQ (ingestion) + Temporal (orchestration) | Scan workflows, scheduled jobs, error recovery with DLQ |
+| Sandbox | E2B / Firecracker microVMs | Isolated scan execution, untrusted code containment |
+| Payment | Stripe Subscriptions + USDC on Base L2 (Foundry + Viem) | Subscription-gated access (Free/Pro/Enterprise) |
+| Auth | JWT + API keys + GitHub OAuth + Google OAuth | Role-based access, API key middleware |
+| Observability | Pino + Prometheus + OpenTelemetry | Structured logging, metrics, distributed tracing |
+| Testing | Vitest (1,749 tests) + Playwright E2E | CI/CD gated, 70%+ coverage thresholds |
+| CI/CD | GitHub Actions, Railway | Automated build, test, Docker image publishing |
+
+---
 
 ## Project Structure
 
 ```
 clawsecurity/
 ├── apps/
-│   ├── web/               # Next.js dashboard (11 pages, 14+ components)
-│   └── desktop/           # Tauri 2 desktop agent (ClawSec Guard)
+│   ├── web/                  # Next.js dashboard (20 pages, 14+ components)
+│   └── desktop/              # Tauri 2 desktop agent (Guardian Shield)
+│       ├── src/              #   React frontend (8 pages, 5 components, zustand)
+│       └── src-tauri/src/    #   Rust backend (19 modules)
+│           ├── monitor_loop  #     4 concurrent tasks: process/network/output/events
+│           ├── event_bus     #     tokio broadcast channel for inter-module events
+│           ├── alert_pipeline#     Dedup + severity scoring + action determination
+│           ├── process_monitor#    Process spawning and resource tracking
+│           ├── network_inspector#  Connection monitoring and data transfer
+│           ├── output_monitor#     Agent output scanning for threats
+│           ├── watcher       #     File system change detection
+│           ├── scanner       #     Security scan orchestration
+│           ├── skill_scanner #     Supply chain trust + integrity checks
+│           ├── secret_detector#    30+ secret and PII patterns
+│           ├── quarantine    #     SIGSTOP/SIGCONT/SIGKILL process control
+│           ├── protection    #     Protection state management
+│           ├── rules         #     YAML rule loading + registry
+│           ├── db            #     SQLite with offline-first storage
+│           ├── sync          #     Cloud sync (findings + activity)
+│           ├── tray          #     System tray integration
+│           ├── commands      #     24 IPC commands for frontend
+│           └── proc_linux    #     Linux /proc parsing
 ├── packages/
-│   ├── api/               # Hono API server (30+ endpoints, auth, observability)
-│   ├── scanner/           # Scanner orchestrator (3 engines + 12 custom rules)
-│   ├── fixer/             # Remediation engine (patch, verify, LOC count)
-│   ├── payment/           # Stripe subscriptions + USDC escrow (Base L2)
-│   ├── worker/            # Temporal workflows + E2B sandbox + log streaming
-│   ├── cli/               # clawsec CLI (scan, fix, report, schedule, settings)
-│   └── shared/            # DB schema, types, utilities
-├── contracts/             # ClawEscrow.sol + ClawSubscription.sol (Foundry)
-├── skills/                # OpenClaw skill (SKILL.md)
-├── docs/                  # OpenAPI 3.1 spec
-├── infra/                 # Dockerfiles, deployment configs
-└── .github/workflows/     # CI + unified release pipeline
+│   ├── api/                  # Hono API server (30+ endpoints)
+│   │   ├── routes/           #   scan, fix, alerts, dynamic-scan, sync, billing,
+│   │   │                     #   subscription, rules, notifications, webhooks,
+│   │   │                     #   workers, pool, schedules, github, auth, health
+│   │   ├── services/         #   scan, fix, alert, dynamic-scan, sync, billing,
+│   │   │                     #   subscription, pool, schedule, notification,
+│   │   │                     #   report, github, audit, user, worker
+│   │   ├── middleware/       #   Auth (JWT + API key), rate limiter, security headers
+│   │   └── observability/    #   Pino logging, Prometheus metrics, OTEL tracing
+│   ├── scanner/              # Scanner orchestrator (3 engines + 12 custom rules)
+│   ├── fixer/                # Remediation engine (patch, verify, LOC count)
+│   ├── payment/              # Stripe subscriptions + USDC escrow (Base L2)
+│   ├── worker/               # Temporal workflows + E2B sandbox + log streaming
+│   ├── cli/                  # clawsec CLI (scan, fix, report, schedule, settings)
+│   └── shared/               # DB schema, types (alert, desktop, payment,
+│                             #   subscription, scanner, api, common), utilities
+├── contracts/                # ClawEscrow.sol + ClawSubscription.sol (Foundry)
+├── skills/                   # OpenClaw skill (SKILL.md)
+├── docs/                     # OpenAPI 3.1 spec
+├── infra/                    # Dockerfiles, deployment configs
+└── .github/workflows/        # CI + unified release pipeline
 ```
+
+---
 
 ## Test Coverage
 
@@ -137,6 +434,8 @@ clawsecurity/
 | `apps/desktop` | 152 |
 | **Total** | **1,749** |
 
+---
+
 ## Live Deployment
 
 | Service | URL |
@@ -145,6 +444,8 @@ clawsecurity/
 | Frontend | https://clawsecurity.io |
 
 Hosted on [Railway](https://railway.app) with PostgreSQL and Redis.
+
+---
 
 ## Development
 
@@ -158,12 +459,16 @@ pnpm check      # Type-check all packages
 
 Requires Node 22+ and pnpm 10+.
 
+---
+
 ## Contributing
 
 1. Fork the repository
 2. Add security rules or improve detection accuracy
 3. Submit findings from real audits (anonymized)
 4. Reduce false positives and improve remediation quality
+
+---
 
 ## Disclaimer
 
