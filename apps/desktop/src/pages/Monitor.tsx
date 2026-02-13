@@ -85,19 +85,17 @@ export function Monitor() {
     const next = nextMode[status.mode] ?? "disabled";
     try {
       if (next === "active") {
-        // Start monitoring — spawns the background monitor loop
         await startMonitoring([], []);
       } else if (next === "paused") {
-        // Stop the loop, then set mode to paused (stopMonitoring sets to disabled)
         await stopMonitoring();
+        // Restore paused mode (stopMonitoring sets to disabled)
         await setProtectionMode("paused");
       } else {
-        // disabled — stop monitoring entirely
         await stopMonitoring();
       }
       setStatus({ ...status, mode: next });
-    } catch {
-      // ignore
+    } catch (err) {
+      console.error("cycleMode failed:", err);
     }
   }
 

@@ -223,16 +223,23 @@ pub async fn get_protection_status(
     Ok(CommandResult::ok(prot.status()))
 }
 
-/// IPC: Set protection mode.
+/// IPC: Set protection mode (updates both DB and in-memory ProtectionEngine).
 #[tauri::command]
-pub fn set_protection_mode(
+pub async fn set_protection_mode(
     state: State<'_, AppState>,
     mode: String,
-) -> CommandResult<String> {
-    match state.db.set_protection_state("mode", &mode) {
-        Ok(()) => CommandResult::ok(mode),
-        Err(e) => CommandResult::err(e.to_string()),
+) -> Result<CommandResult<String>, ()> {
+    if let Err(e) = state.db.set_protection_state("mode", &mode) {
+        return Ok(CommandResult::err(e.to_string()));
     }
+    let mut prot = state.protection.lock().await;
+    match mode.as_str() {
+        "active" => prot.set_mode(ProtectionMode::Active),
+        "paused" => prot.set_mode(ProtectionMode::Paused),
+        "scanonly" => prot.set_mode(ProtectionMode::ScanOnly),
+        _ => prot.set_mode(ProtectionMode::Disabled),
+    }
+    Ok(CommandResult::ok(mode))
 }
 
 /// IPC: Get local alerts.
