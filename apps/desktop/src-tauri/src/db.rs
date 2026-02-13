@@ -15,6 +15,8 @@ pub enum DbError {
     PathError(String),
     #[error("lock poisoned")]
     LockPoisoned,
+    #[error("{0}")]
+    Other(String),
 }
 
 /// Severity levels matching the cloud `@clawsec/shared` types.
@@ -553,6 +555,52 @@ impl Database {
         Ok(rules)
     }
 
+    /// Seed the database with built-in security rules on first launch.
+    /// Skips seeding if rules already exist (avoids overwriting cloud-updated rules).
+    pub fn seed_builtin_rules(&self) -> Result<(), DbError> {
+        let existing = self.get_rule_versions()?;
+        if !existing.is_empty() {
+            return Ok(());
+        }
+
+        const BUILTIN_YAMLS: &[&str] = &[
+            include_str!("../../../../packages/scanner/src/rules/anthropic-zero-days.yml"),
+            include_str!("../../../../packages/scanner/src/rules/openclaw.yaml"),
+            include_str!("../../../../packages/scanner/src/rules/supply-chain.yaml"),
+        ];
+
+        let now = chrono::Utc::now().to_rfc3339();
+
+        for yaml_content in BUILTIN_YAMLS {
+            let doc: serde_yaml::Value = serde_yaml::from_str(yaml_content)
+                .map_err(|e| DbError::Other(format!("yaml parse error: {e}")))?;
+
+            let rules = match doc.get("rules").and_then(|r| r.as_sequence()) {
+                Some(seq) => seq,
+                None => continue,
+            };
+
+            for rule_value in rules {
+                let rule_id = match rule_value.get("id").and_then(|v| v.as_str()) {
+                    Some(id) => id.to_string(),
+                    None => continue,
+                };
+
+                let content = serde_yaml::to_string(rule_value)
+                    .map_err(|e| DbError::Other(format!("yaml serialize error: {e}")))?;
+
+                self.upsert_rule(&RuleVersion {
+                    rule_id,
+                    version: "1.0.0".to_string(),
+                    content,
+                    updated_at: Some(now.clone()),
+                })?;
+            }
+        }
+
+        Ok(())
+    }
+
     /// Get aggregate finding statistics.
     pub fn get_stats(&self) -> Result<FindingStats, DbError> {
         let conn = self.lock()?;
@@ -1014,6 +1062,34 @@ mod tests {
         let rules = db.get_rule_versions().unwrap();
         assert_eq!(rules.len(), 1);
         assert_eq!(rules[0].version, "1.1.0");
+    }
+
+    #[test]
+    fn test_seed_builtin_rules() {
+        let db = test_db();
+        // First call seeds rules
+        db.seed_builtin_rules().unwrap();
+        let rules = db.get_rule_versions().unwrap();
+        assert_eq!(rules.len(), 15, "should have 15 built-in rules");
+
+        // Verify some known rule IDs exist
+        let ids: Vec<&str> = rules.iter().map(|r| r.rule_id.as_str()).collect();
+        assert!(ids.contains(&"openclaw-eval-in-skill"));
+        assert!(ids.contains(&"clawsec-azd-001-incomplete-bounds-fix"));
+        assert!(ids.contains(&"clawsec-preinstall-script"));
+
+        // All should have version 1.0.0
+        assert!(rules.iter().all(|r| r.version == "1.0.0"));
+    }
+
+    #[test]
+    fn test_seed_builtin_rules_idempotent() {
+        let db = test_db();
+        db.seed_builtin_rules().unwrap();
+        // Second call should be a no-op (rules already exist)
+        db.seed_builtin_rules().unwrap();
+        let rules = db.get_rule_versions().unwrap();
+        assert_eq!(rules.len(), 15, "should still be 15 after second seed");
     }
 
     #[test]

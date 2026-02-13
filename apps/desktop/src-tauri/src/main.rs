@@ -49,6 +49,7 @@ fn main() {
 
     let db = Database::new(None).expect("failed to initialize database");
     db.migrate().expect("failed to run database migrations");
+    db.seed_builtin_rules().expect("failed to seed built-in rules");
 
     let sync_engine = sync::SyncEngine::new(None);
     let rule_manager = rules::RuleManager::new(None);
