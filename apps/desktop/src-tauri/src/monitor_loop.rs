@@ -317,7 +317,9 @@ impl MonitorLoop {
         event_bus: &EventBus,
         offsets: &mut HashMap<(u32, u8), u64>,
     ) {
-        // /proc/{pid}/fd/ is Linux-only; skip on other platforms
+        // Output monitoring reads /proc/{pid}/fd/1,2 which is Linux-specific.
+        // On macOS, stdout/stderr interception requires ptrace or spawn-time
+        // fd redirection, planned for a future phase.
         #[cfg(not(target_os = "linux"))]
         {
             let _ = (tracked_pids, output_mon, event_bus, offsets);
