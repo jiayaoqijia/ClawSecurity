@@ -7,6 +7,8 @@ import {
   getLiveEvents,
   getTrackedProcesses,
   getNetworkConnections,
+  startMonitoring,
+  stopMonitoring,
 } from "@/lib/api";
 import type { StoredEvent, TrackedProcess, OutboundConnection } from "@/lib/api";
 
@@ -82,7 +84,17 @@ export function Monitor() {
   async function cycleMode() {
     const next = nextMode[status.mode] ?? "disabled";
     try {
-      await setProtectionMode(next);
+      if (next === "active") {
+        // Start monitoring — spawns the background monitor loop
+        await startMonitoring([], []);
+      } else if (next === "paused") {
+        // Stop the loop, then set mode to paused (stopMonitoring sets to disabled)
+        await stopMonitoring();
+        await setProtectionMode("paused");
+      } else {
+        // disabled — stop monitoring entirely
+        await stopMonitoring();
+      }
       setStatus({ ...status, mode: next });
     } catch {
       // ignore

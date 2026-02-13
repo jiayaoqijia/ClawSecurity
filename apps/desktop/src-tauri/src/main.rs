@@ -23,6 +23,7 @@ mod watcher;
 
 use db::Database;
 use std::sync::Arc;
+use tauri::Manager;
 use tokio::sync::Mutex;
 use tracing_subscriber::EnvFilter;
 
@@ -77,6 +78,37 @@ fn main() {
         .manage(state)
         .setup(|app| {
             tray::setup_tray(app)?;
+
+            // Auto-start monitoring on launch so network scanning and
+            // event consumption are active immediately.
+            let handle = app.handle().clone();
+            tauri::async_runtime::spawn(async move {
+                let state = handle.state::<AppState>();
+
+                // Set protection mode to active
+                let _ = state.db.set_protection_state("mode", "active");
+                {
+                    let mut prot: tokio::sync::MutexGuard<'_, protection::ProtectionEngine> =
+                        state.protection.lock().await;
+                    prot.set_mode(protection::ProtectionMode::Active);
+                    prot.add_monitor("network_inspector".to_string());
+                }
+
+                // Start the monitor loop (no tracked PIDs or watch paths —
+                // network scanner and event consumer still operate).
+                let monitor = monitor_loop::MonitorLoop::start(
+                    vec![],
+                    state.event_bus.clone(),
+                    state.db.clone(),
+                    state.protection.clone(),
+                    handle.clone(),
+                );
+
+                let mut loop_lock = state.monitor_loop.lock().await;
+                *loop_lock = Some(monitor);
+                tracing::info!("auto-started monitoring on launch");
+            });
+
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![

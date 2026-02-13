@@ -120,7 +120,7 @@ impl SecretDetector {
             SecretPattern {
                 id: "openai-key".into(),
                 category: SecretCategory::ApiToken,
-                regex: Regex::new(r"sk-[A-Za-z0-9]{48,}").unwrap(),
+                regex: Regex::new(r"sk-(?:proj-)?[A-Za-z0-9\-_]{32,}").unwrap(),
                 confidence: 0.9,
                 description: "OpenAI API Key".into(),
             },
