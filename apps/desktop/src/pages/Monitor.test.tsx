@@ -87,25 +87,25 @@ describe("Monitor", () => {
   it("renders tracked processes in table", () => {
     useAppStore.setState({
       trackedProcesses: [
-        { pid: 1234, name: "agent-proc", cmdline: "./agent", risk_score: 0.7, status: "running", started_at: "2025-01-15T10:00:00Z" },
+        { pid: 1234, ppid: 1, name: "agent-proc", cmdline: "./agent", exe_path: "/usr/bin/agent", start_time: null, cpu_usage: null, memory_bytes: null },
       ],
     });
     render(<Monitor />);
     expect(screen.getByText("1234")).toBeInTheDocument();
     expect(screen.getByText("agent-proc")).toBeInTheDocument();
-    expect(screen.getByText("0.70")).toBeInTheDocument();
+    expect(screen.getByText("./agent")).toBeInTheDocument();
   });
 
   it("renders network connections in table", () => {
     useAppStore.setState({
       networkConnections: [
-        { remote_addr: "10.0.0.1", port: 443, protocol: "TCP", bytes_sent: 2048, bytes_received: 4096, risk_score: 0.3, pid: 1234, process_name: "curl" },
+        { pid: 1234, process_name: "/usr/bin/curl", local_addr: "0.0.0.0", local_port: 52000, remote_addr: "10.0.0.1", remote_port: 443, protocol: "Tcp", state: "Established", bytes_sent: null, bytes_received: null, timestamp: "2025-01-15T10:00:00Z" },
       ],
     });
     render(<Monitor />);
     expect(screen.getByText("10.0.0.1")).toBeInTheDocument();
     expect(screen.getByText("443")).toBeInTheDocument();
-    expect(screen.getByText("TCP")).toBeInTheDocument();
-    expect(screen.getByText("2.0KB")).toBeInTheDocument();
+    expect(screen.getByText("curl")).toBeInTheDocument();
+    expect(screen.getByText("Established")).toBeInTheDocument();
   });
 });

@@ -48,20 +48,11 @@ export function Monitor() {
   const setConnections = useAppStore((s) => s.setNetworkConnections);
 
   const loadData = useCallback(async () => {
-    try {
-      const [s, e, p, c] = await Promise.all([
-        getProtectionStatus(),
-        getLiveEvents(),
-        getTrackedProcesses(),
-        getNetworkConnections(),
-      ]);
-      setStatus(s);
-      setEvents(e);
-      setProcesses(p);
-      setConnections(c);
-    } catch {
-      // Backend not available yet
-    }
+    // Fetch each resource independently so one failure doesn't blank the page
+    getProtectionStatus().then(setStatus).catch(() => {});
+    getLiveEvents().then(setEvents).catch(() => {});
+    getTrackedProcesses().then(setProcesses).catch(() => {});
+    getNetworkConnections().then(setConnections).catch(() => {});
   }, [setStatus, setEvents, setProcesses, setConnections]);
 
   useEffect(() => {
@@ -205,8 +196,8 @@ function ProcessTable({ processes }: { processes: TrackedProcess[] }) {
           <tr className="text-left text-xs text-zinc-500">
             <th className="pb-1 pr-3">PID</th>
             <th className="pb-1 pr-3">Name</th>
-            <th className="pb-1 pr-3">Risk</th>
-            <th className="pb-1">Status</th>
+            <th className="pb-1 pr-3">Command</th>
+            <th className="pb-1">PPID</th>
           </tr>
         </thead>
         <tbody>
@@ -214,12 +205,8 @@ function ProcessTable({ processes }: { processes: TrackedProcess[] }) {
             <tr key={p.pid} className="border-t border-zinc-800/50">
               <td className="py-1 pr-3 font-mono text-zinc-400">{p.pid}</td>
               <td className="py-1 pr-3 text-zinc-300">{p.name}</td>
-              <td className="py-1 pr-3">
-                <span className={`text-xs font-medium ${p.risk_score >= 0.8 ? "text-red-400" : p.risk_score >= 0.5 ? "text-orange-400" : "text-green-400"}`}>
-                  {p.risk_score.toFixed(2)}
-                </span>
-              </td>
-              <td className="py-1 text-xs text-zinc-400">{p.status}</td>
+              <td className="py-1 pr-3 truncate max-w-[200px] text-xs text-zinc-400" title={p.cmdline}>{p.cmdline}</td>
+              <td className="py-1 text-xs text-zinc-400">{p.ppid ?? "-"}</td>
             </tr>
           ))}
         </tbody>
@@ -237,25 +224,19 @@ function ConnectionTable({ connections }: { connections: OutboundConnection[] })
       <table className="w-full text-sm">
         <thead>
           <tr className="text-left text-xs text-zinc-500">
+            <th className="pb-1 pr-3">Process</th>
             <th className="pb-1 pr-3">Remote</th>
             <th className="pb-1 pr-3">Port</th>
-            <th className="pb-1 pr-3">Proto</th>
-            <th className="pb-1 pr-3">Sent</th>
-            <th className="pb-1">Risk</th>
+            <th className="pb-1">State</th>
           </tr>
         </thead>
         <tbody>
           {connections.map((c, i) => (
-            <tr key={`${c.remote_addr}:${c.port}-${i}`} className="border-t border-zinc-800/50">
+            <tr key={`${c.remote_addr}:${c.remote_port}-${i}`} className="border-t border-zinc-800/50">
+              <td className="py-1 pr-3 text-xs text-zinc-300 truncate max-w-[120px]" title={c.process_name}>{c.process_name.split("/").pop()}</td>
               <td className="py-1 pr-3 font-mono text-zinc-300">{c.remote_addr}</td>
-              <td className="py-1 pr-3 text-zinc-400">{c.port}</td>
-              <td className="py-1 pr-3 text-xs text-zinc-400">{c.protocol}</td>
-              <td className="py-1 pr-3 text-xs text-zinc-400">{formatBytes(c.bytes_sent)}</td>
-              <td className="py-1">
-                <span className={`text-xs font-medium ${c.risk_score >= 0.8 ? "text-red-400" : c.risk_score >= 0.5 ? "text-orange-400" : "text-green-400"}`}>
-                  {c.risk_score.toFixed(2)}
-                </span>
-              </td>
+              <td className="py-1 pr-3 text-zinc-400">{c.remote_port}</td>
+              <td className="py-1 text-xs text-zinc-400">{c.state}</td>
             </tr>
           ))}
         </tbody>
@@ -264,8 +245,3 @@ function ConnectionTable({ connections }: { connections: OutboundConnection[] })
   );
 }
 
-function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes}B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)}KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)}MB`;
-}

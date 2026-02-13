@@ -243,23 +243,28 @@ export async function getLiveEvents(limit?: number): Promise<StoredEvent[]> {
 /** A tracked process entry. */
 export interface TrackedProcess {
   pid: number;
+  ppid: number | null;
   name: string;
   cmdline: string;
-  risk_score: number;
-  status: string;
-  started_at: string;
+  exe_path: string | null;
+  start_time: string | null;
+  cpu_usage: number | null;
+  memory_bytes: number | null;
 }
 
 /** An outbound network connection. */
 export interface OutboundConnection {
+  pid: number;
+  process_name: string;
+  local_addr: string;
+  local_port: number;
   remote_addr: string;
-  port: number;
+  remote_port: number;
   protocol: string;
-  bytes_sent: number;
-  bytes_received: number;
-  risk_score: number;
-  pid: number | null;
-  process_name: string | null;
+  state: string;
+  bytes_sent: number | null;
+  bytes_received: number | null;
+  timestamp: string;
 }
 
 /** A monitor event from the event bus. */
