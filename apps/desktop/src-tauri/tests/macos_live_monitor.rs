@@ -1,6 +1,6 @@
 //! macOS Live Monitor — end-to-end integration test.
 //!
-//! Exercises the full ClawSec Guard pipeline using macOS-native process and
+//! Exercises the full ClawSecurity pipeline using macOS-native process and
 //! network monitoring (proc_listallpids, proc_pidinfo, lsof):
 //!
 //!   spawn child → get_children → assess_risk → EventBus
@@ -27,7 +27,7 @@ fn macos_process_monitoring_pipeline() {
     let mut pipeline = AlertPipeline::new();
 
     println!("\n{}", "=".repeat(72));
-    println!("  ClawSec Guard — macOS Live Monitor Test");
+    println!("  ClawSecurity — macOS Live Monitor Test");
     println!("{}\n", "=".repeat(72));
 
     // ── 1. Verify process listing works ────────────────────────────────────
@@ -142,7 +142,7 @@ fn macos_process_monitoring_pipeline() {
 #[test]
 fn macos_network_monitoring_pipeline() {
     println!("\n{}", "=".repeat(72));
-    println!("  ClawSec Guard — macOS Network Monitor Test");
+    println!("  ClawSecurity — macOS Network Monitor Test");
     println!("{}\n", "=".repeat(72));
 
     // ── 1. Verify TCP connection listing ───────────────────────────────────

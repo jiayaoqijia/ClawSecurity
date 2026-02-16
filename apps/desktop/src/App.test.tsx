@@ -55,7 +55,7 @@ describe("App", () => {
 
   it("renders the layout with sidebar", () => {
     render(<App />);
-    expect(screen.getByText("ClawSec Guard")).toBeInTheDocument();
+    expect(screen.getByText("ClawSecurity")).toBeInTheDocument();
   });
 
   it("renders Dashboard page by default", () => {

@@ -24,6 +24,12 @@ export * from "./types/subscription.js";
 // Alert types
 export * from "./types/alert.js";
 
+// Advisory types
+export * from "./types/advisory.js";
+
+// Skill security types (OpenClaw patterns)
+export * from "./types/skill-security.js";
+
 // Tool call & MCP monitoring types
 export * from "./types/tool-call.js";
 

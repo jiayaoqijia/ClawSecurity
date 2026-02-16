@@ -17,9 +17,9 @@ describe("Layout", () => {
     });
   });
 
-  it("renders the ClawSec Guard title", () => {
+  it("renders the ClawSecurity title", () => {
     render(<Layout><div>Content</div></Layout>);
-    expect(screen.getByText("ClawSec Guard")).toBeInTheDocument();
+    expect(screen.getByText("ClawSecurity")).toBeInTheDocument();
   });
 
   it("renders all nav items", () => {

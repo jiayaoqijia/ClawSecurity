@@ -66,7 +66,7 @@ gtag('config', 'G-MXEHZ0K2E5');`}
                 <div className="flex flex-1 flex-col overflow-hidden">
                   <header className="flex h-14 items-center justify-between border-b border-border px-6">
                     <div className="flex items-center gap-2 md:hidden">
-                      <Image src="/logo.svg" alt="VCB" width={20} height={20} />
+                      <Image src="/logo.svg" alt="ClawSecurity" width={20} height={20} />
                       <span className="font-bold">ClawSecurity</span>
                     </div>
                     <div className="hidden md:block" />

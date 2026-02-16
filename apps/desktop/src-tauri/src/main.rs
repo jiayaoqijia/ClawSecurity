@@ -4,6 +4,7 @@ mod alert_pipeline;
 mod commands;
 mod db;
 mod dlp_patterns;
+mod drift_detector;
 mod event_bus;
 mod monitor_loop;
 mod network_inspector;
@@ -140,5 +141,5 @@ fn main() {
             commands::get_scan_progress,
         ])
         .run(tauri::generate_context!())
-        .expect("error running ClawSec Guard");
+        .expect("error running ClawSecurity");
 }

@@ -1,4 +1,4 @@
-# ClawSec Guardian Shield — Live Monitoring Design
+# ClawSecurity Guardian Shield — Live Monitoring Design
 
 ## Overview
 

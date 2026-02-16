@@ -278,7 +278,7 @@ ClawSecurity integrates with OpenClaw at three levels:
 
 ---
 
-## 5. Desktop Agent (ClawSec Guard)
+## 5. Desktop Agent (ClawSecurity)
 
 ### 5.1 Overview
 
@@ -286,7 +286,7 @@ A lightweight local security daemon for macOS and Linux that continuously monito
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
-│  ClawSec Guard (Tauri -- Rust + WebView)                    │
+│  ClawSecurity (Tauri -- Rust + WebView)                    │
 │                                                             │
 │  ┌────────────┐  ┌─────────────┐  ┌───────────────┐        │
 │  │ File       │  │ Process     │  │ Network       │        │

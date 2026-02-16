@@ -22,6 +22,7 @@ import { policyRoutes } from "./routes/policy.js";
 import { dynamicScanRoutes } from "./routes/dynamic-scan.js";
 import { toolCallRoutes } from "./routes/tool-calls.js";
 import { mcpServerRoutes } from "./routes/mcp-servers.js";
+import { advisoryRoutes } from "./routes/advisory.js";
 import { attachWebSocketServer } from "./ws/stream.js";
 import { requestIdMiddleware } from "./middleware/request-id.js";
 import { logger } from "./observability/logger.js";
@@ -96,6 +97,7 @@ app.route("/api/v1/policies", policyRoutes);
 app.route("/api/v1/dynamic", dynamicScanRoutes);
 app.route("/api/v1/tools", toolCallRoutes);
 app.route("/api/v1/mcp", mcpServerRoutes);
+app.route("/api/v1/advisories", advisoryRoutes);
 app.route("/api/v1/demo", demo);
 
 // Start server

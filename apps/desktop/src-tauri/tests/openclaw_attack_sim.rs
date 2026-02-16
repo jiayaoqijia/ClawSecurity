@@ -1,5 +1,5 @@
 //! End-to-end integration test: simulate an OpenClaw agent performing sensitive
-//! operations and verify that ClawSec Guard's detection pipeline catches them.
+//! operations and verify that ClawSecurity's detection pipeline catches them.
 //!
 //! This exercises:
 //!   - OutputMonitor   (prompt injection, secret leak, command injection)

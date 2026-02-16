@@ -1,7 +1,7 @@
 //! Live Agent Monitor — end-to-end integration test.
 //!
 //! Spawns a real child process (simulated malicious OpenClaw agent) and
-//! monitors its stdout in real-time through the full ClawSec Guard pipeline:
+//! monitors its stdout in real-time through the full ClawSecurity pipeline:
 //!
 //!   Child Process (bash) → stdout capture → OutputMonitor → EventBus
 //!     → AlertPipeline → Database (SQLite in-memory)
@@ -32,7 +32,7 @@ fn live_monitor_malicious_openclaw_agent() {
     );
 
     println!("\n{}", "=".repeat(72));
-    println!("  ClawSec Guard — Live Agent Monitor Test");
+    println!("  ClawSecurity — Live Agent Monitor Test");
     println!("  Spawning simulated malicious OpenClaw agent...");
     println!("{}\n", "=".repeat(72));
 
@@ -109,6 +109,7 @@ fn live_monitor_malicious_openclaw_agent() {
                 ThreatType::SecretLeak => detected_secrets += 1,
                 ThreatType::PromptInjection => detected_injections += 1,
                 ThreatType::CommandInjection => detected_cmd_injections += 1,
+                _ => {} // CryptoMining, DataExfiltration, MemoryPoisoning, MaliciousPayload
             }
 
             // Convert to event and publish

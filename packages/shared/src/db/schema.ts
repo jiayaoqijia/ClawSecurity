@@ -228,6 +228,47 @@ export const policies = pgTable("policies", {
   updatedAt: timestamp("updated_at").defaultNow(),
 });
 
+export const advisories = pgTable("advisories", {
+  id: text("id").primaryKey(),
+  severity: text("severity").notNull(),
+  type: text("type").notNull(),
+  title: text("title").notNull(),
+  description: text("description").notNull(),
+  cvssScore: integer("cvss_score"),
+  nvdUrl: text("nvd_url"),
+  affectedSkills: jsonb("affected_skills").default([]),
+  action: text("action").notNull(),
+  source: text("source").notNull().default("nvd"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const skillScans = pgTable("skill_scans", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: uuid("user_id")
+    .notNull()
+    .references(() => users.id),
+  skillName: text("skill_name").notNull(),
+  skillPath: text("skill_path").notNull(),
+  trustLevel: text("trust_level").notNull().default("unknown"),
+  integrityStatus: text("integrity_status").notNull().default("no_baseline"),
+  findingsCount: integer("findings_count").default(0),
+  findings: jsonb("findings").default([]),
+  scannedAt: timestamp("scanned_at").defaultNow(),
+});
+
+export const fileBaselines = pgTable("file_baselines", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: uuid("user_id")
+    .notNull()
+    .references(() => users.id),
+  skillName: text("skill_name").notNull(),
+  filePath: text("file_path").notNull(),
+  sha256: text("sha256").notNull(),
+  status: text("status").notNull().default("match"),
+  verifiedAt: timestamp("verified_at").defaultNow(),
+});
+
 export const ioEvents = pgTable("io_events", {
   id: text("id").primaryKey(),
   userId: text("user_id")

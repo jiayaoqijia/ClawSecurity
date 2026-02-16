@@ -692,4 +692,79 @@ export async function submitDemoScan(repoUrl: string): Promise<{ scanId: string;
   });
 }
 
+// --- Advisory endpoints ---
+
+export interface AdvisoryResponse {
+  id: string;
+  severity: string;
+  type: string;
+  title: string;
+  description: string;
+  cvssScore: number | null;
+  nvdUrl: string | null;
+  affectedSkills: string[];
+  action: string;
+  source: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export function getAdvisories(params?: {
+  severity?: string;
+  type?: string;
+  limit?: number;
+  offset?: number;
+}): Promise<AdvisoryResponse[]> {
+  const qs = new URLSearchParams();
+  if (params?.severity) qs.set("severity", params.severity);
+  if (params?.type) qs.set("type", params.type);
+  if (params?.limit != null) qs.set("limit", String(params.limit));
+  if (params?.offset != null) qs.set("offset", String(params.offset));
+  const q = qs.toString();
+  return apiFetch<AdvisoryResponse[]>(`/api/v1/advisories${q ? `?${q}` : ""}`);
+}
+
+export function getAdvisory(id: string): Promise<AdvisoryResponse> {
+  return apiFetch<AdvisoryResponse>(
+    `/api/v1/advisories/${encodeURIComponent(id)}`,
+  );
+}
+
+export function pollAdvisories(): Promise<{ polled: number; newAdvisories: number }> {
+  return apiFetch<{ polled: number; newAdvisories: number }>(
+    "/api/v1/advisories/poll",
+    { method: "POST" },
+  );
+}
+
+// --- Skill scan endpoints ---
+
+export interface SkillScanResponse {
+  skillName: string;
+  skillPath: string;
+  trustLevel: string;
+  integrityStatus: string;
+  findings: Array<{
+    id: string;
+    severity: string;
+    pattern: string;
+    description: string;
+    file: string;
+    line?: number;
+    evidence?: string;
+    category: string;
+  }>;
+  checksums: Array<{
+    filePath: string;
+    sha256: string;
+    verifiedAt: string;
+    status: string;
+  }>;
+  scannedAt: string;
+}
+
+export function getSkillScans(): Promise<SkillScanResponse[]> {
+  return apiFetch<SkillScanResponse[]>("/api/v1/skills/scans");
+}
+
 export { API_BASE };

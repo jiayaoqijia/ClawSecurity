@@ -46,6 +46,8 @@ const navHrefs = [
   "/scans",
   "/fixes",
   "/monitor",
+  "/advisories",
+  "/skills",
   "/pricing",
   "/billing",
   "/integrations",

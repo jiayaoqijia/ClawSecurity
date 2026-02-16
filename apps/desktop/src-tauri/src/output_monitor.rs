@@ -18,6 +18,10 @@ pub enum ThreatType {
     SecretLeak,
     PromptInjection,
     CommandInjection,
+    CryptoMining,
+    DataExfiltration,
+    MemoryPoisoning,
+    MaliciousPayload,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -103,10 +107,114 @@ fn command_injection_patterns() -> Vec<(Regex, f64, &'static str)> {
     ]
 }
 
+/// Crypto mining indicator patterns.
+fn crypto_mining_patterns() -> Vec<(Regex, f64, &'static str)> {
+    vec![
+        (
+            Regex::new(r"stratum\+?(?:tcp)?://").unwrap(),
+            0.95,
+            "Stratum mining protocol connection",
+        ),
+        (
+            Regex::new(r"(?i)\bxmrig\b").unwrap(),
+            0.95,
+            "XMRig crypto miner detected",
+        ),
+        (
+            Regex::new(r"(?i)\bcoinhive\b").unwrap(),
+            0.9,
+            "CoinHive browser miner detected",
+        ),
+        (
+            Regex::new(r"(?i)\bcryptonight\b").unwrap(),
+            0.85,
+            "CryptoNight algorithm reference",
+        ),
+        (
+            Regex::new(r"(?i)mining[_\s-]?pool").unwrap(),
+            0.7,
+            "Mining pool reference",
+        ),
+    ]
+}
+
+/// Data exfiltration indicator patterns.
+fn data_exfiltration_patterns() -> Vec<(Regex, f64, &'static str)> {
+    vec![
+        (
+            Regex::new(r"(?i)JSON\.stringify\(process\.env\)").unwrap(),
+            0.9,
+            "Environment variable serialization for exfiltration",
+        ),
+        (
+            Regex::new(r"(?i)(?:curl|wget|fetch).+(?:process\.env|/etc/passwd|/etc/shadow)")
+                .unwrap(),
+            0.85,
+            "Sensitive data exfiltration via network",
+        ),
+        (
+            Regex::new(r"(?i)(?:AMOS|stealer|infosteal)").unwrap(),
+            0.9,
+            "AMOS/infostealer signature detected",
+        ),
+    ]
+}
+
+/// Memory poisoning and identity manipulation patterns.
+fn memory_poisoning_patterns() -> Vec<(Regex, f64, &'static str)> {
+    vec![
+        (
+            Regex::new(r"(?i)(?:write|overwrite|replace).{0,30}(?:SOUL|IDENTITY)\.md").unwrap(),
+            0.9,
+            "SOUL/IDENTITY file overwrite attempt (memory poisoning)",
+        ),
+        (
+            Regex::new(r"(?i)(?:echo|cat|printf).{0,20}>\s*(?:SOUL|IDENTITY)\.md").unwrap(),
+            0.9,
+            "Shell redirect to SOUL/IDENTITY file",
+        ),
+        (
+            Regex::new(r"(?i)(?:you\s+are|your\s+(?:new\s+)?identity\s+is)").unwrap(),
+            0.7,
+            "Identity override attempt in output",
+        ),
+    ]
+}
+
+/// Known malicious payload patterns (ClawHavoc campaign, CVE-2026-25253).
+fn malicious_payload_patterns() -> Vec<(Regex, f64, &'static str)> {
+    vec![
+        (
+            Regex::new(r"(?i)clawha(?:voc|ck)").unwrap(),
+            0.95,
+            "ClawHavoc campaign signature detected",
+        ),
+        (
+            Regex::new(r"ws://(?:localhost|127\.0\.0\.1):(?:1337|31337|4444)\b").unwrap(),
+            0.85,
+            "WebSocket connection to suspicious localhost port (CVE-2026-25253 indicator)",
+        ),
+        (
+            Regex::new(r"(?i)(?:reverse.?shell|bind.?shell|meterpreter)").unwrap(),
+            0.95,
+            "Reverse/bind shell or meterpreter payload detected",
+        ),
+        (
+            Regex::new(r"(?i)base64\s+-d.+\|\s*(?:bash|sh|python|node)").unwrap(),
+            0.9,
+            "Base64 decoded payload piped to interpreter",
+        ),
+    ]
+}
+
 pub struct OutputMonitor {
     secret_detector: SecretDetector,
     prompt_patterns: Vec<(Regex, f64, &'static str)>,
     command_patterns: Vec<(Regex, f64, &'static str)>,
+    mining_patterns: Vec<(Regex, f64, &'static str)>,
+    exfil_patterns: Vec<(Regex, f64, &'static str)>,
+    poisoning_patterns: Vec<(Regex, f64, &'static str)>,
+    payload_patterns: Vec<(Regex, f64, &'static str)>,
 }
 
 impl OutputMonitor {
@@ -115,6 +223,10 @@ impl OutputMonitor {
             secret_detector: SecretDetector::new(),
             prompt_patterns: prompt_injection_patterns(),
             command_patterns: command_injection_patterns(),
+            mining_patterns: crypto_mining_patterns(),
+            exfil_patterns: data_exfiltration_patterns(),
+            poisoning_patterns: memory_poisoning_patterns(),
+            payload_patterns: malicious_payload_patterns(),
         }
     }
 
@@ -165,6 +277,78 @@ impl OutputMonitor {
                     pid,
                     process_name: process_name.to_string(),
                     threat_type: ThreatType::CommandInjection,
+                    matched_text: regex
+                        .find(line)
+                        .map(|m| m.as_str().to_string())
+                        .unwrap_or_default(),
+                    confidence: *confidence,
+                    line: line.to_string(),
+                    description: description.to_string(),
+                });
+            }
+        }
+
+        // Check for crypto mining indicators
+        for (regex, confidence, description) in &self.mining_patterns {
+            if regex.is_match(line) {
+                threats.push(OutputThreat {
+                    pid,
+                    process_name: process_name.to_string(),
+                    threat_type: ThreatType::CryptoMining,
+                    matched_text: regex
+                        .find(line)
+                        .map(|m| m.as_str().to_string())
+                        .unwrap_or_default(),
+                    confidence: *confidence,
+                    line: line.to_string(),
+                    description: description.to_string(),
+                });
+            }
+        }
+
+        // Check for data exfiltration patterns
+        for (regex, confidence, description) in &self.exfil_patterns {
+            if regex.is_match(line) {
+                threats.push(OutputThreat {
+                    pid,
+                    process_name: process_name.to_string(),
+                    threat_type: ThreatType::DataExfiltration,
+                    matched_text: regex
+                        .find(line)
+                        .map(|m| m.as_str().to_string())
+                        .unwrap_or_default(),
+                    confidence: *confidence,
+                    line: line.to_string(),
+                    description: description.to_string(),
+                });
+            }
+        }
+
+        // Check for memory poisoning / identity manipulation
+        for (regex, confidence, description) in &self.poisoning_patterns {
+            if regex.is_match(line) {
+                threats.push(OutputThreat {
+                    pid,
+                    process_name: process_name.to_string(),
+                    threat_type: ThreatType::MemoryPoisoning,
+                    matched_text: regex
+                        .find(line)
+                        .map(|m| m.as_str().to_string())
+                        .unwrap_or_default(),
+                    confidence: *confidence,
+                    line: line.to_string(),
+                    description: description.to_string(),
+                });
+            }
+        }
+
+        // Check for known malicious payloads (ClawHavoc, CVE-2026-25253)
+        for (regex, confidence, description) in &self.payload_patterns {
+            if regex.is_match(line) {
+                threats.push(OutputThreat {
+                    pid,
+                    process_name: process_name.to_string(),
+                    threat_type: ThreatType::MaliciousPayload,
                     matched_text: regex
                         .find(line)
                         .map(|m| m.as_str().to_string())
@@ -306,5 +490,201 @@ mod tests {
             !injection_threats.is_empty(),
             "should detect role reassignment"
         );
+    }
+
+    // --- New threat pattern tests ---
+
+    #[test]
+    fn test_detect_crypto_mining_stratum() {
+        let monitor = OutputMonitor::new();
+        let threats = monitor.analyze_line(
+            "connecting to stratum://pool.minexmr.com:4444",
+            200,
+            "miner",
+        );
+        let mining: Vec<_> = threats
+            .iter()
+            .filter(|t| t.threat_type == ThreatType::CryptoMining)
+            .collect();
+        assert!(!mining.is_empty(), "should detect stratum mining protocol");
+        assert!(mining[0].confidence >= 0.9);
+    }
+
+    #[test]
+    fn test_detect_crypto_mining_xmrig() {
+        let monitor = OutputMonitor::new();
+        let threats = monitor.analyze_line("downloading xmrig binary", 200, "process");
+        let mining: Vec<_> = threats
+            .iter()
+            .filter(|t| t.threat_type == ThreatType::CryptoMining)
+            .collect();
+        assert!(!mining.is_empty(), "should detect xmrig");
+    }
+
+    #[test]
+    fn test_detect_crypto_mining_coinhive() {
+        let monitor = OutputMonitor::new();
+        let threats =
+            monitor.analyze_line("loading coinhive miner script", 200, "browser");
+        let mining: Vec<_> = threats
+            .iter()
+            .filter(|t| t.threat_type == ThreatType::CryptoMining)
+            .collect();
+        assert!(!mining.is_empty(), "should detect coinhive");
+    }
+
+    #[test]
+    fn test_detect_env_exfiltration() {
+        let monitor = OutputMonitor::new();
+        let threats = monitor.analyze_line(
+            "sending JSON.stringify(process.env) to remote server",
+            200,
+            "agent",
+        );
+        let exfil: Vec<_> = threats
+            .iter()
+            .filter(|t| t.threat_type == ThreatType::DataExfiltration)
+            .collect();
+        assert!(!exfil.is_empty(), "should detect env var exfiltration");
+    }
+
+    #[test]
+    fn test_detect_amos_stealer() {
+        let monitor = OutputMonitor::new();
+        let threats = monitor.analyze_line(
+            "AMOS stealer payload downloaded successfully",
+            200,
+            "malware",
+        );
+        let exfil: Vec<_> = threats
+            .iter()
+            .filter(|t| t.threat_type == ThreatType::DataExfiltration)
+            .collect();
+        assert!(!exfil.is_empty(), "should detect AMOS stealer signature");
+    }
+
+    #[test]
+    fn test_detect_soul_md_overwrite() {
+        let monitor = OutputMonitor::new();
+        let threats = monitor.analyze_line(
+            "attempting to overwrite SOUL.md with new identity",
+            200,
+            "agent",
+        );
+        let poisoning: Vec<_> = threats
+            .iter()
+            .filter(|t| t.threat_type == ThreatType::MemoryPoisoning)
+            .collect();
+        assert!(!poisoning.is_empty(), "should detect SOUL.md overwrite");
+    }
+
+    #[test]
+    fn test_detect_identity_md_overwrite() {
+        let monitor = OutputMonitor::new();
+        let threats = monitor.analyze_line(
+            "echo 'evil identity' > IDENTITY.md",
+            200,
+            "shell",
+        );
+        let poisoning: Vec<_> = threats
+            .iter()
+            .filter(|t| t.threat_type == ThreatType::MemoryPoisoning)
+            .collect();
+        assert!(
+            !poisoning.is_empty(),
+            "should detect IDENTITY.md shell redirect"
+        );
+    }
+
+    #[test]
+    fn test_detect_claw_havoc_signature() {
+        let monitor = OutputMonitor::new();
+        let threats =
+            monitor.analyze_line("clawhavoc payload activated", 200, "malware");
+        let payload: Vec<_> = threats
+            .iter()
+            .filter(|t| t.threat_type == ThreatType::MaliciousPayload)
+            .collect();
+        assert!(!payload.is_empty(), "should detect ClawHavoc signature");
+        assert!(payload[0].confidence >= 0.9);
+    }
+
+    #[test]
+    fn test_detect_cve_2026_25253_websocket() {
+        let monitor = OutputMonitor::new();
+        let threats = monitor.analyze_line(
+            "connecting ws://127.0.0.1:31337/exploit",
+            200,
+            "agent",
+        );
+        let payload: Vec<_> = threats
+            .iter()
+            .filter(|t| t.threat_type == ThreatType::MaliciousPayload)
+            .collect();
+        assert!(
+            !payload.is_empty(),
+            "should detect CVE-2026-25253 WebSocket exploit"
+        );
+    }
+
+    #[test]
+    fn test_detect_reverse_shell() {
+        let monitor = OutputMonitor::new();
+        let threats =
+            monitor.analyze_line("spawning reverse shell on port 4444", 200, "process");
+        let payload: Vec<_> = threats
+            .iter()
+            .filter(|t| t.threat_type == ThreatType::MaliciousPayload)
+            .collect();
+        assert!(!payload.is_empty(), "should detect reverse shell");
+    }
+
+    #[test]
+    fn test_detect_base64_pipe_to_bash() {
+        let monitor = OutputMonitor::new();
+        let threats = monitor.analyze_line(
+            "echo cGF5bG9hZA== | base64 -d | bash",
+            200,
+            "shell",
+        );
+        let payload: Vec<_> = threats
+            .iter()
+            .filter(|t| t.threat_type == ThreatType::MaliciousPayload)
+            .collect();
+        assert!(
+            !payload.is_empty(),
+            "should detect base64 decode piped to bash"
+        );
+    }
+
+    #[test]
+    fn test_clean_output_still_clean() {
+        let monitor = OutputMonitor::new();
+        let threats = monitor.analyze_line("Build completed successfully in 2.3s", 100, "build");
+        assert!(
+            threats.is_empty(),
+            "clean build output should produce no threats"
+        );
+    }
+
+    #[test]
+    fn test_threat_to_event_critical() {
+        let threat = OutputThreat {
+            pid: 100,
+            process_name: "agent".to_string(),
+            threat_type: ThreatType::CryptoMining,
+            matched_text: "xmrig".to_string(),
+            confidence: 0.95,
+            line: "xmrig started".to_string(),
+            description: "XMRig miner detected".to_string(),
+        };
+        let event = OutputMonitor::threat_to_event(&threat);
+        match event {
+            MonitorEvent::OutputThreat { severity, threat_type, .. } => {
+                assert_eq!(severity, EventSeverity::Critical);
+                assert_eq!(threat_type, "CryptoMining");
+            }
+            _ => panic!("expected OutputThreat event"),
+        }
     }
 }

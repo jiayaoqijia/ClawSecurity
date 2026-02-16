@@ -35,7 +35,7 @@ pub fn setup_tray(app: &App) -> Result<(), TrayError> {
         .build(app)
         .map_err(|e| TrayError::Setup(e.to_string()))?;
 
-    let quit = MenuItemBuilder::with_id(MENU_QUIT, "Quit ClawSec Guard")
+    let quit = MenuItemBuilder::with_id(MENU_QUIT, "Quit ClawSecurity")
         .build(app)
         .map_err(|e| TrayError::Setup(e.to_string()))?;
 

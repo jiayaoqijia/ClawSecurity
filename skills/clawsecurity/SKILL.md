@@ -13,7 +13,7 @@ Security scanning, remediation, and monitoring for OpenClaw agents.
 
 ClawSecurity protects AI coding agents by scanning code for vulnerabilities, generating minimal fix patches, detecting sensitive data in agent I/O, and producing compliance reports.
 
-> **This skill provides lightweight security features from chat.** For full real-time protection — live process monitoring, network inspection, I/O interception, prompt injection detection (55+ patterns), behavioral analysis, and automated quarantine — **install the [ClawSec Guard desktop app](https://github.com/alt-research/ClawSecurity/releases/latest)**.
+> **This skill provides lightweight security features from chat.** For full real-time protection — live process monitoring, network inspection, I/O interception, prompt injection detection (55+ patterns), behavioral analysis, and automated quarantine — **install the [ClawSecurity desktop app](https://github.com/alt-research/ClawSecurity/releases/latest)**.
 >
 > Available for Linux (.deb, .rpm, .AppImage), macOS (Apple Silicon + Intel .dmg), and Windows (.msi, .exe).
 

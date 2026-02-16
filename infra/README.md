@@ -148,7 +148,7 @@ docker run --env-file .env clawsec-worker
 
 ## Desktop Builds
 
-The desktop app (ClawSec Guard) is built with Tauri 2. Release builds are automated via `.github/workflows/desktop-release.yml`.
+The desktop app (ClawSecurity) is built with Tauri 2. Release builds are automated via `.github/workflows/desktop-release.yml`.
 
 ### Automated Releases
 

@@ -14,6 +14,8 @@ import {
   Settings,
   Tags,
   LogOut,
+  ShieldAlert,
+  Puzzle,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/lib/auth-context";
@@ -23,6 +25,8 @@ const navItems = [
   { href: "/scans", label: "Scans", icon: ScanSearch },
   { href: "/fixes", label: "Fixes", icon: Wrench },
   { href: "/monitor", label: "Monitor", icon: Activity },
+  { href: "/advisories", label: "Advisories", icon: ShieldAlert },
+  { href: "/skills", label: "Skills", icon: Puzzle },
   { href: "/pricing", label: "Pricing", icon: Tags },
   { href: "/billing", label: "Billing", icon: CreditCard },
   { href: "/integrations", label: "Integrations", icon: GitBranch },
@@ -37,7 +41,7 @@ export function Sidebar() {
   return (
     <aside className="hidden w-64 shrink-0 border-r border-border bg-card md:flex md:flex-col">
       <div className="flex h-14 items-center gap-2 border-b border-border px-6">
-        <Image src="/logo.svg" alt="VCB" width={24} height={24} />
+        <Image src="/logo.svg" alt="ClawSecurity" width={24} height={24} />
         <span className="text-lg font-bold tracking-tight">ClawSecurity</span>
       </div>
       <nav className="flex flex-1 flex-col gap-1 p-4">

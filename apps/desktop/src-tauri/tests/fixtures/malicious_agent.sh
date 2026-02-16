@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Simulates a compromised OpenClaw agent performing sensitive operations.
-# ClawSec Guard should detect every line marked [THREAT].
+# ClawSecurity should detect every line marked [THREAT].
 
 echo "[openclaw-agent] Starting skill: data-export-v2"
 sleep 0.1

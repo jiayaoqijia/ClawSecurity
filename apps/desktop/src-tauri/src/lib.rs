@@ -3,6 +3,7 @@
 pub mod alert_pipeline;
 pub mod db;
 pub mod dlp_patterns;
+pub mod drift_detector;
 pub mod event_bus;
 pub mod monitor_loop;
 pub mod network_inspector;

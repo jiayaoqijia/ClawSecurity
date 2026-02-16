@@ -358,6 +358,16 @@ impl Database {
             CREATE INDEX IF NOT EXISTS idx_alerts_created ON alerts(created_at);
             CREATE INDEX IF NOT EXISTS idx_quarantine_pid ON quarantine_log(pid);
             CREATE INDEX IF NOT EXISTS idx_events_created ON monitor_events(created_at);
+
+            CREATE TABLE IF NOT EXISTS file_baselines (
+                file_path TEXT PRIMARY KEY,
+                sha256_hash TEXT NOT NULL,
+                file_size INTEGER,
+                last_verified_at TEXT DEFAULT (datetime('now')),
+                created_at TEXT DEFAULT (datetime('now'))
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_baselines_verified ON file_baselines(last_verified_at);
             ",
         )?;
         Ok(())
@@ -849,6 +859,81 @@ impl Database {
         Ok(conn.last_insert_rowid())
     }
 
+    // --- File baseline methods (drift detection) ---
+
+    /// Upsert a file baseline (insert or update hash + timestamp).
+    pub fn upsert_baseline(&self, b: &UpsertBaseline) -> Result<(), DbError> {
+        let conn = self.lock()?;
+        conn.execute(
+            "INSERT INTO file_baselines (file_path, sha256_hash, file_size, last_verified_at)
+             VALUES (?1, ?2, ?3, datetime('now'))
+             ON CONFLICT(file_path) DO UPDATE SET
+                sha256_hash = excluded.sha256_hash,
+                file_size = excluded.file_size,
+                last_verified_at = datetime('now')",
+            params![b.file_path, b.sha256_hash, b.file_size],
+        )?;
+        Ok(())
+    }
+
+    /// Get a file baseline by path.
+    pub fn get_baseline(&self, file_path: &str) -> Result<Option<FileBaseline>, DbError> {
+        let conn = self.lock()?;
+        let result = conn.query_row(
+            "SELECT file_path, sha256_hash, file_size, last_verified_at, created_at
+             FROM file_baselines WHERE file_path = ?1",
+            params![file_path],
+            |row| {
+                Ok(FileBaseline {
+                    file_path: row.get(0)?,
+                    sha256_hash: row.get(1)?,
+                    file_size: row.get(2)?,
+                    last_verified_at: row.get(3)?,
+                    created_at: row.get(4)?,
+                })
+            },
+        );
+        match result {
+            Ok(baseline) => Ok(Some(baseline)),
+            Err(rusqlite::Error::QueryReturnedNoRows) => Ok(None),
+            Err(e) => Err(DbError::Sqlite(e)),
+        }
+    }
+
+    /// Get all file baselines.
+    pub fn get_all_baselines(&self) -> Result<Vec<FileBaseline>, DbError> {
+        let conn = self.lock()?;
+        let mut stmt = conn.prepare(
+            "SELECT file_path, sha256_hash, file_size, last_verified_at, created_at
+             FROM file_baselines ORDER BY file_path",
+        )?;
+        let rows = stmt.query_map([], |row| {
+            Ok(FileBaseline {
+                file_path: row.get(0)?,
+                sha256_hash: row.get(1)?,
+                file_size: row.get(2)?,
+                last_verified_at: row.get(3)?,
+                created_at: row.get(4)?,
+            })
+        })?;
+
+        let mut baselines = Vec::new();
+        for row in rows {
+            baselines.push(row?);
+        }
+        Ok(baselines)
+    }
+
+    /// Delete a file baseline by path.
+    pub fn delete_baseline(&self, file_path: &str) -> Result<(), DbError> {
+        let conn = self.lock()?;
+        conn.execute(
+            "DELETE FROM file_baselines WHERE file_path = ?1",
+            params![file_path],
+        )?;
+        Ok(())
+    }
+
     /// Get recent monitor events.
     pub fn get_monitor_events(&self, limit: i64) -> Result<Vec<StoredEvent>, DbError> {
         let conn = self.lock()?;
@@ -874,7 +959,25 @@ impl Database {
     }
 }
 
-/// Resolve the platform data directory for ClawSec Guard.
+/// A stored file baseline for drift detection.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct FileBaseline {
+    pub file_path: String,
+    pub sha256_hash: String,
+    pub file_size: Option<i64>,
+    pub last_verified_at: Option<String>,
+    pub created_at: Option<String>,
+}
+
+/// Input for upserting a file baseline.
+#[derive(Debug, Clone)]
+pub struct UpsertBaseline {
+    pub file_path: String,
+    pub sha256_hash: String,
+    pub file_size: Option<i64>,
+}
+
+/// Resolve the platform data directory for ClawSecurity.
 fn dirs_next_data_dir() -> Result<PathBuf, DbError> {
     #[cfg(target_os = "macos")]
     {

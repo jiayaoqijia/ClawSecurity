@@ -15,6 +15,7 @@ export {
   agentActivityLog,
   ruleVersions,
   alerts,
+  advisories,
   ioEvents,
   policies,
 } from "@clawsec/shared";
