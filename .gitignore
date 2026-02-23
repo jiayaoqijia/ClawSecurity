@@ -17,3 +17,7 @@ broadcast/
 # Tauri / Rust build artifacts
 apps/desktop/src-tauri/target/
 apps/desktop/src-tauri/gen/
+
+# Claude Code
+.claude/
+CLAUDE.md

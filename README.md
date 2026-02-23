@@ -1,8 +1,41 @@
-# ClawSecurity
+<p align="center">
+  <img src="apps/web/public/logo.svg" alt="ClawSecurity" width="80" height="80" />
+</p>
 
-### CrowdStrike for AI Agents
+<h1 align="center">ClawSecurity</h1>
 
-Real-time agent security monitoring, threat detection, and automated remediation. ClawSecurity watches your AI agents so you don't have to.
+<p align="center">
+  <strong>CrowdStrike for AI Agents</strong>
+</p>
+
+<p align="center">
+  Real-time agent security monitoring, threat detection, and automated remediation.<br/>
+  ClawSecurity watches your AI agents so you don't have to.
+</p>
+
+<p align="center">
+  <a href="https://github.com/alt-research/clawsecurity/actions/workflows/ci.yml"><img src="https://github.com/alt-research/clawsecurity/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+  <a href="https://clawsecurity.io"><img src="https://img.shields.io/badge/platform-clawsecurity.io-orange" alt="Platform" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Alt%20Research-blue" alt="License" /></a>
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/detection_patterns-50+-red" alt="Detection Patterns" />
+  <img src="https://img.shields.io/badge/DLP_patterns-30+-red" alt="DLP Patterns" />
+  <img src="https://img.shields.io/badge/OWASP_Agentic-10%2F10-green" alt="OWASP Coverage" />
+  <img src="https://img.shields.io/badge/tests-2%2C169-brightgreen" alt="Tests" />
+  <img src="https://img.shields.io/badge/scanner_engines-3-blue" alt="Scanner Engines" />
+</p>
+
+<p align="center">
+  <a href="#features">Features</a> &middot;
+  <a href="#quick-start">Quick Start</a> &middot;
+  <a href="#architecture">Architecture</a> &middot;
+  <a href="#owasp-agentic-top-10-coverage">OWASP Coverage</a> &middot;
+  <a href="#contributing">Contributing</a>
+</p>
+
+---
 
 > **Need a professional, in-depth security audit for your protocol?** Contact us at **maintainers@altresear.ch** — we offer comprehensive manual + AI-assisted security reviews tailored to your codebase.
 
@@ -16,7 +49,7 @@ No one watches the agents. ClawSecurity does.
 
 ---
 
-## Core Capabilities
+## Features
 
 ### 1. Live Agent Monitoring
 
@@ -159,7 +192,7 @@ ClawSecurity maps directly to the [OWASP Top 10 for Agentic Applications](https:
 
 Real-time endpoint agent for continuous monitoring:
 
-- **19 Rust modules** — watcher, process_monitor, network_inspector, scanner, skill_scanner, secret_detector, db, sync, rules, tray, commands, monitor_loop, event_bus, alert_pipeline, quarantine, protection, output_monitor, proc_linux, main
+- **19 Rust modules** — watcher, process_monitor, network_inspector, scanner, skill_scanner, secret_detector, db, sync, rules, tray, commands, monitor_loop, event_bus, alert_pipeline, quarantine, protection, output_monitor, proc_linux, drift_detector
 - **8 React pages** — Dashboard, Monitor, Findings, Alerts, Quarantine, Activity, Rules, Settings
 - **Offline-first** — Local SQLite database with cloud sync to the API
 - **System tray** — Background monitoring with notification alerts
@@ -169,7 +202,7 @@ Real-time endpoint agent for continuous monitoring:
 
 Centralized security operations center:
 
-- **20 pages** — Dashboard, scans, findings, fixes, monitor, alerts, policies, tool monitor, timeline, integrations, schedules, settings, billing, pricing, login, and more
+- **22 pages** — Dashboard, scans, findings, fixes, monitor, alerts, policies, tool monitor, timeline, advisories, skills, integrations, schedules, settings, billing, pricing, login, and more
 - **shadcn/ui + Tailwind CSS v4** — Dark-mode-first design
 - **Real-time updates** — WebSocket streaming for live scan progress and alert feeds
 - **Visualization** — Recharts, Nivo charts, react-diff-viewer, Xterm.js live terminal
@@ -310,6 +343,10 @@ Tool Call Request
 
 ## Quick Start
 
+### Web
+
+Visit [clawsecurity.io](https://clawsecurity.io) for the hosted platform.
+
 ### CLI
 
 ```bash
@@ -326,18 +363,23 @@ npx clawsec report ./my-project --output report.md
 npx clawsec fix ./my-project
 ```
 
-### Web Dashboard
+### Docker
+
+```bash
+# Build
+docker build -f infra/docker/Dockerfile.api -t clawsec-api .
+docker build -f infra/docker/Dockerfile.web -t clawsec-web .
+
+# Run full stack
+docker compose up
+```
+
+### Web Dashboard (Development)
 
 ```bash
 pnpm dev        # API server (port 3001)
 pnpm dev:web    # Frontend (port 3000)
 # Open http://localhost:3000
-```
-
-### Docker
-
-```bash
-docker compose up    # Full stack: API + Web + PostgreSQL + Redis + Worker
 ```
 
 ### Desktop (Tauri)
@@ -350,8 +392,8 @@ cd apps/desktop && pnpm tauri dev
 
 ## Tech Stack
 
-| Layer | Technology | Security Capabilities |
-|-------|-----------|----------------------|
+| Layer | Technology | Purpose |
+|-------|-----------|---------|
 | Frontend | Next.js 16, shadcn/ui, Tailwind CSS v4, Recharts, Nivo, Xterm.js | Alert dashboard, policy management, tool monitor, timeline |
 | Desktop | Tauri 2 (Rust + WebView), notify, rusqlite, tokio | Live monitoring (19 Rust modules), quarantine, event bus, alert pipeline |
 | API | Hono (TypeScript), Zod validation | Dynamic scan ingestion, policy evaluation, tool call logging, MCP server registry |
@@ -361,7 +403,7 @@ cd apps/desktop && pnpm tauri dev
 | Payment | Stripe Subscriptions + USDC on Base L2 (Foundry + Viem) | Subscription-gated access (Free/Pro/Enterprise) |
 | Auth | JWT + API keys + GitHub OAuth + Google OAuth | Role-based access, API key middleware |
 | Observability | Pino + Prometheus + OpenTelemetry | Structured logging, metrics, distributed tracing |
-| Testing | Vitest (1,749 tests) + Playwright E2E | CI/CD gated, 70%+ coverage thresholds |
+| Testing | Vitest (1,749+ tests) + Cargo test (509+ tests) + Playwright E2E | CI/CD gated, 70%+ coverage thresholds |
 | CI/CD | GitHub Actions, Railway | Automated build, test, Docker image publishing |
 
 ---
@@ -371,7 +413,7 @@ cd apps/desktop && pnpm tauri dev
 ```
 clawsecurity/
 ├── apps/
-│   ├── web/                  # Next.js dashboard (20 pages, 14+ components)
+│   ├── web/                  # Next.js dashboard (22 pages, 14+ components)
 │   └── desktop/              # Tauri 2 desktop agent (Guardian Shield)
 │       ├── src/              #   React frontend (8 pages, 5 components, zustand)
 │       └── src-tauri/src/    #   Rust backend (19 modules)
@@ -381,6 +423,7 @@ clawsecurity/
 │           ├── process_monitor#    Process spawning and resource tracking
 │           ├── network_inspector#  Connection monitoring and data transfer
 │           ├── output_monitor#     Agent output scanning for threats
+│           ├── drift_detector#     SHA256 config drift detection
 │           ├── watcher       #     File system change detection
 │           ├── scanner       #     Security scan orchestration
 │           ├── skill_scanner #     Supply chain trust + integrity checks
@@ -397,10 +440,12 @@ clawsecurity/
 │   ├── api/                  # Hono API server (30+ endpoints)
 │   │   ├── routes/           #   scan, fix, alerts, dynamic-scan, sync, billing,
 │   │   │                     #   subscription, rules, notifications, webhooks,
-│   │   │                     #   workers, pool, schedules, github, auth, health
+│   │   │                     #   workers, pool, schedules, github, auth, health,
+│   │   │                     #   advisory, policy, tool-calls, mcp-servers
 │   │   ├── services/         #   scan, fix, alert, dynamic-scan, sync, billing,
 │   │   │                     #   subscription, pool, schedule, notification,
-│   │   │                     #   report, github, audit, user, worker
+│   │   │                     #   report, github, audit, user, worker, advisory,
+│   │   │                     #   policy, tool-call, mcp-server
 │   │   ├── middleware/       #   Auth (JWT + API key), rate limiter, security headers
 │   │   └── observability/    #   Pino logging, Prometheus metrics, OTEL tracing
 │   ├── scanner/              # Scanner orchestrator (3 engines + 12 custom rules)
@@ -409,7 +454,8 @@ clawsecurity/
 │   ├── worker/               # Temporal workflows + E2B sandbox + log streaming
 │   ├── cli/                  # clawsec CLI (scan, fix, report, schedule, settings)
 │   └── shared/               # DB schema, types (alert, desktop, payment,
-│                             #   subscription, scanner, api, common), utilities
+│                             #   subscription, scanner, api, advisory,
+│                             #   skill-security, common), utilities
 ├── contracts/                # ClawEscrow.sol + ClawSubscription.sol (Foundry)
 ├── skills/                   # OpenClaw skill (SKILL.md)
 ├── docs/                     # OpenAPI 3.1 spec
@@ -423,16 +469,18 @@ clawsecurity/
 
 | Package | Tests |
 |---------|-------|
-| `@clawsec/shared` | 118 |
+| `@clawsec/shared` | 143 |
 | `@clawsec/scanner` | 110 |
 | `@clawsec/fixer` | 78 |
 | `@clawsec/payment` | 91 |
-| `@clawsec/api` | 741 |
+| `@clawsec/api` | 786 |
 | `@clawsec/worker` | 133 |
 | `@clawsec/cli` | 63 |
-| `apps/web` | 263 |
+| `apps/web` | 287 |
 | `apps/desktop` | 152 |
-| **Total** | **1,749** |
+| **TypeScript Total** | **1,843** |
+| **Rust (desktop)** | **509** |
+| **Grand Total** | **2,352** |
 
 ---
 
@@ -441,7 +489,7 @@ clawsecurity/
 | Service | URL |
 |---------|-----|
 | API | https://api.clawsecurity.io |
-| Frontend | https://clawsecurity.io |
+| Web Dashboard | https://clawsecurity.io |
 
 Hosted on [Railway](https://railway.app) with PostgreSQL and Redis.
 
@@ -450,23 +498,54 @@ Hosted on [Railway](https://railway.app) with PostgreSQL and Redis.
 ## Development
 
 ```bash
+# Install dependencies (Node 22+, pnpm 10+)
 pnpm install
+
+# Start development servers
 pnpm dev        # API server (port 3001)
 pnpm dev:web    # Frontend (port 3000)
-pnpm test       # Run all 1,749 tests
-pnpm check      # Type-check all packages
-```
 
-Requires Node 22+ and pnpm 10+.
+# Run tests
+pnpm test       # All TypeScript tests
+pnpm check      # Type-check all packages
+
+# Desktop agent (requires Rust toolchain)
+cd apps/desktop && pnpm tauri dev
+
+# Desktop Rust tests
+cd apps/desktop/src-tauri && cargo test
+```
 
 ---
 
 ## Contributing
 
+See [CONTRIBUTING.md](CONTRIBUTING.md) for detailed guidelines.
+
 1. Fork the repository
-2. Add security rules or improve detection accuracy
-3. Submit findings from real audits (anonymized)
-4. Reduce false positives and improve remediation quality
+2. Create a feature branch
+3. Write code and tests
+4. Ensure `pnpm test` and `pnpm check` pass
+5. Submit a pull request
+
+---
+
+## Security
+
+See [SECURITY.md](SECURITY.md) for our vulnerability disclosure policy.
+
+If you discover a security vulnerability, please email **maintainers@altresear.ch** — do not open a public issue.
+
+---
+
+## References
+
+- [OWASP Top 10 for Agentic Applications](https://owasp.org/www-project-top-10-for-agentic-applications/)
+- [MITRE ATLAS](https://atlas.mitre.org/) — Adversarial Threat Landscape for AI Systems
+- [NeMo Guardrails](https://github.com/NVIDIA/NeMo-Guardrails) — Programmable rails architecture
+- [CrowdStrike Falcon](https://www.crowdstrike.com/) — Endpoint detection and response
+- [OpenClaw Security Monitor](https://github.com/adibirzu/openclaw-security-monitor) — OpenClaw threat scanner
+- [NVD](https://nvd.nist.gov/) — National Vulnerability Database
 
 ---
 
@@ -484,11 +563,15 @@ ClawSecurity is an automated security scanning tool and is **not a substitute fo
 
 For a professional manual audit, contact **maintainers@altresear.ch**.
 
+---
+
 ## Donate
 
 If you find ClawSecurity useful, consider donating:
 
 **EVM (Ethereum / Base / Arbitrum / etc.):** `0x03978ef315341ed6501c9a571e36695905a0b931`
+
+---
 
 ## License
 
