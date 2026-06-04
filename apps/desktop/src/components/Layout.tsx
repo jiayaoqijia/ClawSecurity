@@ -83,9 +83,9 @@ export function Layout({ children }: LayoutProps) {
             )}
           </div>
           <div className="mt-2 flex gap-3 text-[10px] text-zinc-600">
-            <a href="https://clawsecurity.io/terms" target="_blank" rel="noopener noreferrer" className="hover:text-zinc-400">Terms</a>
-            <a href="https://clawsecurity.io/privacy" target="_blank" rel="noopener noreferrer" className="hover:text-zinc-400">Privacy</a>
-            <a href="https://clawsecurity.io/disclaimer" target="_blank" rel="noopener noreferrer" className="hover:text-zinc-400">Disclaimer</a>
+            <a href="https://clawsecurity.altllm.ai/terms" target="_blank" rel="noopener noreferrer" className="hover:text-zinc-400">Terms</a>
+            <a href="https://clawsecurity.altllm.ai/privacy" target="_blank" rel="noopener noreferrer" className="hover:text-zinc-400">Privacy</a>
+            <a href="https://clawsecurity.altllm.ai/disclaimer" target="_blank" rel="noopener noreferrer" className="hover:text-zinc-400">Disclaimer</a>
           </div>
         </div>
       </aside>

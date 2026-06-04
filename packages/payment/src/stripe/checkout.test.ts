@@ -30,8 +30,8 @@ describe("createCheckoutSession", () => {
     const url = await createCheckoutSession(
       "fix-001",
       500,
-      "https://clawsecurity.io/success",
-      "https://clawsecurity.io/cancel",
+      "https://clawsecurity.altllm.ai/success",
+      "https://clawsecurity.altllm.ai/cancel",
     );
 
     expect(url).toBe("https://checkout.stripe.com/session/test_123");
@@ -52,8 +52,8 @@ describe("createCheckoutSession", () => {
           quantity: 1,
         },
       ],
-      success_url: "https://clawsecurity.io/success",
-      cancel_url: "https://clawsecurity.io/cancel",
+      success_url: "https://clawsecurity.altllm.ai/success",
+      cancel_url: "https://clawsecurity.altllm.ai/cancel",
     });
   });
 

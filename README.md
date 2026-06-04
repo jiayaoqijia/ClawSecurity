@@ -15,7 +15,7 @@
 
 <p align="center">
   <a href="https://github.com/alt-research/clawsecurity/actions/workflows/ci.yml"><img src="https://github.com/alt-research/clawsecurity/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
-  <a href="https://clawsecurity.io"><img src="https://img.shields.io/badge/platform-clawsecurity.io-orange" alt="Platform" /></a>
+  <a href="https://clawsecurity.altllm.ai"><img src="https://img.shields.io/badge/platform-clawsecurity.altllm.ai-orange" alt="Platform" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Alt%20Research-blue" alt="License" /></a>
 </p>
 
@@ -345,7 +345,7 @@ Tool Call Request
 
 ### Web
 
-Visit [clawsecurity.io](https://clawsecurity.io) for the hosted platform.
+Visit [clawsecurity.altllm.ai](https://clawsecurity.altllm.ai) for the hosted platform.
 
 ### CLI
 
@@ -488,8 +488,8 @@ clawsecurity/
 
 | Service | URL |
 |---------|-----|
-| API | https://api.clawsecurity.io |
-| Web Dashboard | https://clawsecurity.io |
+| API | https://api.clawsecurity.altllm.ai |
+| Web Dashboard | https://clawsecurity.altllm.ai |
 
 Hosted on [Railway](https://railway.app) with PostgreSQL and Redis.
 

@@ -63,7 +63,7 @@ jobs:
 
           ## Documentation
 
-          https://clawsecurity.io
+          https://clawsecurity.altllm.ai
           CLIEOF
           cd dist && zip -r ../clawsec-cli-${{ github.ref_name }}.zip cli/
           cd ..
