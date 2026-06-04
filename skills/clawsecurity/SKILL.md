@@ -2,7 +2,7 @@
 name: clawsecurity
 description: Security scanning and remediation for AI coding agents. Scan code for vulnerabilities, generate fix patches, detect sensitive data leaks, and produce compliance reports — all from your OpenClaw agent.
 user-invocable: true
-metadata: {"openclaw":{"emoji":"🛡️","homepage":"https://clawsecurity.io","os":["darwin","linux","win32"],"requires":{"env":["CLAWSEC_API_KEY"]},"primaryEnv":"CLAWSEC_API_KEY","skillKey":"clawsecurity","install":[{"id":"clawsec-cli","kind":"node","label":"Install ClawSecurity CLI via npm","package":"@clawsec/cli"}]}}
+metadata: {"openclaw":{"emoji":"🛡️","homepage":"https://clawsecurity.altllm.ai","os":["darwin","linux","win32"],"requires":{"env":["CLAWSEC_API_KEY"]},"primaryEnv":"CLAWSEC_API_KEY","skillKey":"clawsecurity","install":[{"id":"clawsec-cli","kind":"node","label":"Install ClawSecurity CLI via npm","package":"@clawsec/cli"}]}}
 ---
 
 # ClawSecurity — AI Agent Security Skill
@@ -36,7 +36,7 @@ ClawSecurity protects AI coding agents by scanning code for vulnerabilities, gen
 
 ## API Base
 
-All API calls use `https://api.clawsecurity.io/api/v1`. Authenticate with the `CLAWSEC_API_KEY` environment variable via the `Authorization: Bearer $CLAWSEC_API_KEY` header.
+All API calls use `https://api.clawsecurity.altllm.ai/api/v1`. Authenticate with the `CLAWSEC_API_KEY` environment variable via the `Authorization: Bearer $CLAWSEC_API_KEY` header.
 
 ## Commands
 
@@ -175,7 +175,7 @@ Authorization: Bearer $CLAWSEC_API_KEY
 | API access | — | — | Full |
 | Support | Community | Email | Dedicated |
 
-Sign up at [clawsecurity.io](https://clawsecurity.io).
+Sign up at [clawsecurity.altllm.ai](https://clawsecurity.altllm.ai).
 
 ## Guardrails
 

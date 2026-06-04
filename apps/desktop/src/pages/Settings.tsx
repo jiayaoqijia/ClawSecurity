@@ -272,9 +272,9 @@ export function Settings() {
           own risk.
         </p>
         <div className="mt-3 flex gap-3 text-xs">
-          <a href="https://clawsecurity.io/terms" target="_blank" rel="noopener noreferrer" className="text-emerald-500 hover:text-emerald-400">Terms of Service</a>
-          <a href="https://clawsecurity.io/privacy" target="_blank" rel="noopener noreferrer" className="text-emerald-500 hover:text-emerald-400">Privacy Policy</a>
-          <a href="https://clawsecurity.io/disclaimer" target="_blank" rel="noopener noreferrer" className="text-emerald-500 hover:text-emerald-400">Disclaimer</a>
+          <a href="https://clawsecurity.altllm.ai/terms" target="_blank" rel="noopener noreferrer" className="text-emerald-500 hover:text-emerald-400">Terms of Service</a>
+          <a href="https://clawsecurity.altllm.ai/privacy" target="_blank" rel="noopener noreferrer" className="text-emerald-500 hover:text-emerald-400">Privacy Policy</a>
+          <a href="https://clawsecurity.altllm.ai/disclaimer" target="_blank" rel="noopener noreferrer" className="text-emerald-500 hover:text-emerald-400">Disclaimer</a>
         </div>
       </section>
     </div>

@@ -25,10 +25,10 @@ If you discover a security vulnerability in ClawSecurity itself (not in code you
 ## Scope
 
 This security policy covers:
-- The ClawSecurity web application (clawsecurity.io)
+- The ClawSecurity web application (clawsecurity.altllm.ai)
 - The ClawSecurity desktop application (Tauri)
 - The ClawSecurity CLI tool (`clawsec`)
-- The backend API (api.clawsecurity.io)
+- The backend API (api.clawsecurity.altllm.ai)
 - Detection rules and scanning engines
 
 This does **not** cover:

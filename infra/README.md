@@ -99,8 +99,8 @@ ClawSecurity supports GitHub OAuth for user authentication. The flow is:
 2. Click **New OAuth App**
 3. Fill in:
    - **Application name:** `ClawSecurity` (or your preferred name)
-   - **Homepage URL:** `https://clawsecurity.io` (or your domain)
-   - **Authorization callback URL:** `https://api.clawsecurity.io/api/v1/auth/github/callback`
+   - **Homepage URL:** `https://clawsecurity.altllm.ai` (or your domain)
+   - **Authorization callback URL:** `https://api.clawsecurity.altllm.ai/api/v1/auth/github/callback`
 4. Click **Register application**
 5. Copy the **Client ID** and generate a **Client secret**
 
@@ -114,7 +114,7 @@ ClawSecurity supports GitHub OAuth for user authentication. The flow is:
 
 **Production callback URL:**
 ```
-https://api.clawsecurity.io/api/v1/auth/github/callback
+https://api.clawsecurity.altllm.ai/api/v1/auth/github/callback
 ```
 
 **Local development callback URL:**
